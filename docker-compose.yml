@@ -1,0 +1,30 @@
+# Produção (VPS). O proxy com HTTPS (Caddy, Nginx, Traefik) aponta para 127.0.0.1:3010.
+name: lavafl
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lavafl
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+      POSTGRES_DB: lavafl
+    volumes: [banco:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lavafl"]
+      interval: 5s
+      retries: 20
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://lavafl:${POSTGRES_PASSWORD}@db:5432/lavafl
+      UPLOAD_DIR: /dados/uploads
+      SETUP_CODIGO: ${SETUP_CODIGO:?defina no .env}
+    ports: ["127.0.0.1:3010:3000"]
+    volumes: [fotos:/dados]
+volumes:
+  banco:
+  fotos:

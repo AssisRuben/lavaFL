@@ -1,0 +1,16 @@
+name: lavafl-dev
+services:
+  db:
+    image: postgres:17
+    ports: ["127.0.0.1:5433:5432"]
+    environment:
+      POSTGRES_USER: lavafl
+      POSTGRES_PASSWORD: lavafl
+      POSTGRES_DB: lavafl
+    volumes: [dados:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lavafl"]
+      interval: 2s
+      retries: 20
+volumes:
+  dados:

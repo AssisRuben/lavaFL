@@ -1,0 +1,1 @@
+ALTER TABLE "caixas" ADD COLUMN "abertura_obs" text DEFAULT '' NOT NULL;

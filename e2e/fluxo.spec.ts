@@ -1,0 +1,408 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createHmac } from "node:crypto";
+import { createServer, type Server } from "node:http";
+
+test.describe.configure({ mode: "serial" });
+
+const FOTOS = process.env.CAPTURAS; // pasta para capturas de tela, opcional
+const captura = async (p: Page, nome: string) => { if (FOTOS) await p.screenshot({ path: `${FOTOS}/${nome}.png`, fullPage: true }); };
+const semEstouro = async (p: Page) => expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+async function entrar(p: Page, login: string) {
+  await p.goto("/entrar");
+  await p.getByLabel("Usuário").fill(login);
+  await p.getByLabel("Senha").fill("senha-segura-1");
+  await p.getByRole("button", { name: "Entrar" }).click();
+  await expect(p).toHaveURL(/\/painel$/);
+}
+
+// Mercado Pago de mentira, acessado pelo contêiner
+const mp = new Map<string, any>();
+let srv: Server;
+test.beforeAll(async () => {
+  srv = createServer((req, res) => {
+    let b = "";
+    req.on("data", (d) => (b += d)).on("end", () => {
+      const [, , , id, acao] = req.url!.split("/");
+      if (!id) {
+        const novo = `ORD${mp.size + 1}`;
+        mp.set(novo, { id: novo, status: "action_required", ...JSON.parse(b), transactions: { payments: [{ id: "PAY", payment_method: { qr_code: `00020126br.gov.bcb.pix-${novo}`, ticket_url: "" } }] } });
+      }
+      const o = mp.get(id ?? `ORD${mp.size}`);
+      if (acao === "cancel") o.status = "canceled";
+      res.writeHead(id ? 200 : 201, { "content-type": "application/json" }).end(JSON.stringify(o));
+    });
+  });
+  await new Promise<void>((ok) => srv.listen(3199, "0.0.0.0", ok));
+});
+test.afterAll(() => { srv.close(); });
+
+let linkCliente = "";
+const gancho = "/api/webhook/evolution?token=token-teste";
+const zap = (id: string, texto: string, jid = "551187654321@s.whatsapp.net", nome = "Maria Silva") =>
+  ({ event: "messages.upsert", data: { key: { id, fromMe: false, remoteJid: jid }, pushName: nome, message: { conversation: texto } } });
+
+test("primeiro acesso exige o código e cria equipe e loja", async ({ page }) => {
+  await page.goto("/painel");
+  await expect(page).toHaveURL(/primeiro-acesso/);
+  await page.getByLabel("Seu nome").fill("Dona Ana");
+  await page.getByLabel("Usuário").fill("ana");
+  await page.getByLabel(/Senha/).fill("senha-segura-1");
+  await page.getByLabel("Código").fill("errado");
+  await page.getByRole("button", { name: "Criar" }).click();
+  await expect(page.getByText("Código de instalação incorreto.")).toBeVisible();
+  await expect(page.getByLabel("Seu nome")).toHaveValue("Dona Ana"); // erro não apaga o formulário
+  await page.getByLabel("Código").fill("codigo-teste");
+  await page.getByRole("button", { name: "Criar" }).click();
+  await expect(page).toHaveURL(/\/painel$/);
+
+  await page.goto("/painel/config?aba=equipe");
+  for (const [nome, login, papel] of [["Rui", "rui", "caixa"], ["Léo", "leo", "lavador"]]) {
+    const f = page.locator("form").filter({ hasText: "Nova pessoa" });
+    await f.getByLabel("Nome").fill(nome);
+    await f.getByLabel("Usuário").fill(login);
+    await f.getByLabel("Senha").fill("senha-segura-1");
+    await f.getByLabel("Papel").selectOption(papel);
+    await f.getByRole("button").click();
+    await expect(page.getByText(login, { exact: true })).toBeVisible();
+  }
+  await page.goto("/painel/config?aba=loja");
+  await page.getByLabel("Chave Pix").fill("+5511987654321");
+  await page.getByLabel("Cidade (Pix)").fill("São Paulo");
+  for (let i = 0; i < 7; i++) { // aberto o tempo todo, para o teste não depender da hora
+    await page.locator(`[name=dia${i}]`).check();
+    await page.locator(`[name=abre${i}]`).fill("00:00");
+    await page.locator(`[name=fecha${i}]`).fill("23:59");
+  }
+  await page.getByLabel("WhatsApp da loja").fill("(11) 95555-0000");
+  await page.getByRole("button", { name: "Salvar configurações" }).click();
+  await expect(page.getByText("Configurações salvas.")).toBeVisible();
+  await captura(page, "config");
+});
+
+test("site aberto leva para o WhatsApp e o formulário fica fechado", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText("Hatch").click();
+  await page.getByText("Lavagem completa").click();
+  await page.getByRole("group", { name: "Dia" }).getByRole("button").nth(2).click();
+  await page.getByRole("button", { name: "10:00" }).click();
+  await expect(page.getByLabel("Placa")).toHaveCount(0);
+  await page.route("https://wa.me/**", (r) => r.fulfill({ body: "ok" }));
+  await page.getByRole("button", { name: "Confirmar no WhatsApp" }).click();
+  await page.waitForURL(/wa\.me\/5511955550000/);
+  expect(decodeURIComponent(page.url())).toContain("Quero agendar: Lavagem completa, hatch");
+});
+
+test("cliente entra pelo link do WhatsApp, se cadastra e agenda no celular", async ({ page, browser, request }) => {
+  expect((await request.post(gancho, { data: zap("m1", "oi") })).status()).toBe(200);
+  await entrar(page, "ana");
+  await page.goto("/painel/simulador?numero=11987654321&nome=Maria+Silva");
+  const link = page.getByRole("link", { name: /\/a\// });
+  await expect(link).toBeVisible({ timeout: 30_000 });
+  const url = (await link.getAttribute("href"))!;
+  await captura(page, "simulador");
+  await page.goto("/painel/whatsapp?c=5511987654321");
+  await expect(page.getByText(/\/a\/•••/)).toBeVisible(); // a equipe não vê o link
+
+  for (let i = 0; i < 3; i++) expect((await request.get(url)).status()).toBe(200); // prévias não gastam o link
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const cel = await ctx.newPage();
+  await cel.goto("/minha");
+  await expect(cel.getByRole("heading", { name: "Entre pelo WhatsApp" })).toBeVisible();
+  await cel.goto(url);
+  await expect(cel.getByText("final 4321")).toBeVisible();
+  await captura(cel, "acesso");
+  await cel.getByRole("button", { name: "Continuar como Maria" }).click();
+  await expect(cel).toHaveURL(/cadastro/);
+  await expect(cel.getByLabel("Seu nome")).toHaveValue("Maria Silva");
+  await expect(cel.getByLabel("Quero receber promoções")).not.toBeChecked();
+  await cel.getByLabel("Placa").fill("abc-1d2");
+  await cel.getByText("Hatch").click();
+  await captura(cel, "cadastro");
+  await semEstouro(cel);
+  await cel.getByRole("button", { name: "Concluir" }).click();
+  await expect(cel.getByText("Placa inválida")).toBeVisible();
+  await cel.getByLabel("Placa").fill("abc1d23");
+  await cel.getByRole("button", { name: "Concluir" }).click();
+  await expect(cel.getByRole("heading", { name: "Oi, Maria" })).toBeVisible();
+
+  const intruso = await (await browser.newContext()).newPage();
+  await intruso.goto(url);
+  await expect(intruso.getByText("já foi usado ou venceu")).toBeVisible();
+
+  await cel.getByRole("link", { name: "Agendar lavagem" }).click();
+  await cel.getByText("Lavagem completa").click();
+  await cel.getByText("Cera", { exact: true }).click();
+  await expect(cel.getByText("R$ 100,00")).toBeVisible();
+  await cel.getByRole("group", { name: "Dia" }).getByRole("button").nth(2).click();
+  await cel.getByRole("button", { name: "10:00" }).click();
+  await captura(cel, "agendar");
+  await semEstouro(cel);
+  await cel.getByRole("button", { name: "Confirmar horário" }).click();
+  await expect(cel.getByRole("heading", { name: "Seu horário está marcado." })).toBeVisible();
+  linkCliente = cel.url();
+  await cel.getByText("Mudar horário").click();
+  await cel.getByRole("group", { name: "Dia" }).getByRole("button").nth(2).click();
+  await cel.getByRole("button", { name: "11:00" }).click();
+  await cel.getByRole("button", { name: "Salvar novo horário" }).click();
+  await expect(cel.getByText("às 11:00")).toBeVisible();
+  await semEstouro(cel);
+  await cel.goto("/minha");
+  await captura(cel, "minha");
+  await semEstouro(cel);
+  await cel.getByText("Meus dados").click();
+  cel.once("dialog", (d) => d.accept());
+  await cel.getByRole("button", { name: "Sair de todos" }).click();
+  await expect(cel.getByRole("heading", { name: "Entre pelo WhatsApp" })).toBeVisible();
+});
+
+test("celular: barra de baixo marca na hora e o menu lateral leva às outras telas", async ({ browser }) => {
+  const cel = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await entrar(cel, "ana");
+  const barra = cel.getByRole("navigation", { name: "Principal" });
+  await expect(barra.getByRole("link")).toHaveText(["Pátio", "Agenda", "Caixa"]);
+  await expect(cel.getByRole("link", { name: "Novo carro" })).toBeVisible();
+  await captura(cel, "cel-patio");
+
+  let soltar = () => {};
+  const presa = new Promise<void>((ok) => (soltar = ok));
+  await cel.route("**/painel/agenda**", async (r) => { await presa; await r.continue(); });
+  await cel.route("**/painel/clientes**", async (r) => { await presa; await r.continue(); });
+  await barra.getByRole("link", { name: "Agenda" }).click();
+  await expect(barra.getByRole("link", { name: "Agenda" })).toHaveAttribute("aria-current", "page"); // marcado antes de a tela abrir
+  await expect(barra.getByRole("link", { name: "Pátio" })).not.toHaveAttribute("aria-current", "page");
+  expect(cel.url()).toMatch(/\/painel$/);
+  soltar();
+  await expect(cel).toHaveURL(/agenda/);
+  await expect(cel.getByRole("link", { name: "Novo carro" })).toHaveCount(0); // só no Pátio
+
+  await barra.getByRole("button", { name: "Menu" }).click();
+  const gaveta = cel.getByRole("dialog", { name: "Menu" });
+  await expect(gaveta.getByRole("link")).toHaveText(["Clientes", "WhatsApp", "Financeiro", "Configurações", "Minha conta"]);
+  await expect.poll(async () => (await gaveta.boundingBox())!.x).toBeGreaterThan(180); // meia tela
+  await captura(cel, "cel-menu");
+  await cel.mouse.click(40, 400); // toque fora fecha
+  await expect(gaveta).toBeHidden();
+  await barra.getByRole("button", { name: "Menu" }).click();
+  await gaveta.getByRole("link", { name: "Clientes" }).click();
+  await expect(cel).toHaveURL(/clientes/);
+  await expect(gaveta).toBeHidden();
+  await captura(cel, "cel-clientes");
+  await cel.goBack();
+  await expect(barra.getByRole("link", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
+  await semEstouro(cel);
+});
+
+test("reserva: formulário do site funciona se o dono ligar", async ({ page, browser }) => {
+  await entrar(page, "ana");
+  await page.goto("/painel/config?aba=loja");
+  await page.getByLabel(/Agendar no site sem WhatsApp/).check();
+  await page.getByRole("button", { name: "Salvar configurações" }).click();
+  await expect(page.getByText("Configurações salvas.")).toBeVisible();
+  const p = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await p.goto("/agendar");
+  await p.getByText("Moto").click();
+  await p.getByText("Lavagem simples").click();
+  await p.getByRole("group", { name: "Dia" }).getByRole("button").nth(4).click();
+  await p.getByRole("button", { name: "09:00" }).click();
+  await p.getByLabel("Nome").fill("Beto");
+  await p.getByLabel("WhatsApp com DDD").fill("(11) 91111-2222");
+  await p.getByLabel("Placa").fill("MTO1A11");
+  await p.getByRole("button", { name: "Confirmar horário" }).click();
+  await expect(p.getByRole("heading", { name: "Seu horário está marcado." })).toBeVisible();
+});
+
+test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, browser }) => {
+  await entrar(page, "rui");
+  await page.getByRole("link", { name: "Caixa" }).click();
+  await page.getByLabel("Dinheiro na gaveta").fill("100");
+  await page.getByRole("button", { name: "Abrir caixa" }).click();
+  await expect(page.getByText(/Aberto por Rui, .* com R\$ 100,00/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Novo carro" }).click();
+  const placa = page.getByLabel("Placa"), zapNovo = page.getByLabel("WhatsApp");
+  await placa.pressSequentially("abc1234");
+  await expect(placa).toHaveValue("ABC-1234"); // placa antiga
+  for (const k of ["ArrowLeft", "ArrowLeft", "Backspace", "9"]) await placa.press(k);
+  await expect(placa).toHaveValue("ABC-1934"); // corrige no meio sem o cursor pular
+  await zapNovo.pressSequentially("20988887777");
+  await expect(page.getByText("O DDD 20 não existe.")).toBeVisible(); // avalia ao terminar, sem sair do campo
+  await zapNovo.fill("");
+  await zapNovo.pressSequentially("8598888777");
+  await expect(page.getByText("Número incompleto")).toHaveCount(0); // ainda digitando
+  await zapNovo.blur();
+  await expect(page.getByText("Número incompleto")).toBeVisible();
+  expect(await zapNovo.evaluate((e: HTMLInputElement) => e.checkValidity())).toBe(false);
+  await zapNovo.press("End");
+  await zapNovo.press("7");
+  await expect(zapNovo).toHaveValue("(85) 98888-7777");
+  await expect(page.getByText("Formato correto.")).toBeVisible();
+  expect(await zapNovo.evaluate((e: HTMLInputElement) => e.checkValidity())).toBe(true);
+  await page.getByLabel("Placa").fill("ABC1D23");
+  await expect(page.getByLabel("Cliente")).toHaveValue("Maria Silva"); // reconhece a placa
+  await page.getByLabel("Placa").fill("XYZ9K88");
+  await expect(page.getByLabel("Cliente")).toHaveValue(""); // não herda o cliente anterior
+  await page.getByText("SUV").click();
+  await page.getByLabel("Cliente").fill("João Souza");
+  await page.getByLabel("WhatsApp").fill("(11) 92222-3333");
+  await page.getByLabel("Modelo").fill("Compass");
+  await page.getByText("Lavagem simples").click();
+  await captura(page, "novo");
+  await page.getByRole("button", { name: /Dar entrada/ }).click();
+  await expect(page).toHaveURL(/\/painel\/os\/\d+/);
+  const os = page.url();
+
+  const lav = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await entrar(lav, "leo");
+  await expect(lav.getByText("R$")).toHaveCount(0); // lavador não vê valores
+  await expect(lav.getByRole("link", { name: "Caixa" })).toHaveCount(0);
+  await lav.goto("/painel/financeiro");
+  await expect(lav).toHaveURL(/\/painel$/);
+  await lav.goto(os);
+  await lav.getByText("Antena").click();
+  await lav.getByLabel("Avarias").fill("Risco na porta");
+  await lav.getByRole("button", { name: "Salvar vistoria" }).click();
+  await expect(lav.getByText("Vistoria salva.")).toBeVisible();
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await lav.locator("input[type=file]").first().setInputFiles({ name: "f.png", mimeType: "image/png", buffer: png });
+  const img = lav.getByAltText("Foto de entrada");
+  await expect(img).toBeVisible();
+  expect((await lav.request.get((await img.getAttribute("src"))!)).headers()["content-type"]).toBe("image/jpeg");
+  await expect(lav.getByText("R$")).toHaveCount(0);
+  await semEstouro(lav);
+  await captura(lav, "os-lavador");
+  await lav.goto("/painel");
+  await semEstouro(lav);
+  await lav.getByRole("button", { name: "Iniciar lavagem" }).click();
+  await lav.getByRole("button", { name: "Pronto" }).click();
+  await expect(lav.getByRole("region", { name: "Pronto" }).getByText("XYZ 9K88")).toBeVisible();
+  await captura(lav, "patio-celular");
+
+  await page.goto("/painel");
+  await captura(page, "patio");
+  await page.getByRole("link", { name: "Receber", exact: true }).click();
+  await expect(page.getByAltText("QR Code do Pix")).toHaveCount(0);
+  await page.getByRole("button", { name: "Gerar e enviar no WhatsApp" }).click();
+  await expect(page.getByAltText("QR Code do Pix")).toBeVisible();
+  await expect(page.getByText(/Identificador: [A-Z0-9]{25}/)).toBeVisible();
+  await captura(page, "os");
+  await page.goto("/painel/whatsapp?c=5511922223333"); // cada passo da equipe virou mensagem, com a foto da entrada
+  for (const t of ["já está com a gente", "fizemos a vistoria", "Começamos a lavagem", "Já pode vir buscar seu carro XYZ9K88", "br.gov.bcb.pix"]) await expect(page.getByText(t)).toBeVisible();
+  const midia = page.getByAltText("Foto da conversa");
+  await expect(midia).toHaveCount(1);
+  expect((await page.request.get((await midia.getAttribute("src"))!)).headers()["content-type"]).toBe("image/jpeg");
+  await captura(page, "avisos");
+  await page.goto(os);
+  await page.getByLabel("Valor a receber").fill("5,00");
+  await page.getByRole("button", { name: "Dinheiro" }).click();
+  await expect(page.getByLabel("Valor a receber")).toHaveValue("50,00");
+  await page.getByRole("button", { name: "Entregar" }).isVisible();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Entregar" }).click();
+  await expect(page.getByText(/Só o dono libera/)).toBeVisible();
+  await page.goto(os);
+  await expect.poll(() => mp.get("ORD1").status, { timeout: 30_000 }).toBe("canceled"); // o Pix do valor antigo morreu lá também
+  await page.getByRole("button", { name: "Gerar Pix" }).click();
+  await expect(page.getByText("Pix de R$ 50,00")).toBeVisible();
+  await page.getByRole("button", { name: "Conferir agora" }).click();
+  await expect(page.getByText("Ainda não consta pagamento.")).toBeVisible();
+  await captura(page, "pix");
+  // aviso sem assinatura válida não entra; com assinatura, dá baixa e a tela atualiza sozinha
+  const ordem = [...mp.keys()].at(-1)!;
+  Object.assign(mp.get(ordem), { status: "processed", status_detail: "accredited", total_paid_amount: "50.00" });
+  const aviso = `/api/webhook/mercadopago?data.id=${ordem}&type=order`;
+  expect((await page.request.post(aviso, { data: {} })).status()).toBe(401);
+  const v1 = createHmac("sha256", "segredo-mp").update(`id:${ordem};request-id:r1;ts:1;`).digest("hex");
+  expect((await page.request.post(aviso, { data: {}, headers: { "x-signature": `ts=1,v1=${v1}`, "x-request-id": "r1" } })).status()).toBe(200);
+  await expect(page.getByText("Pago", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Entregar" }).click();
+  await expect(page.getByText("Entregue", { exact: true })).toBeVisible();
+
+  await page.goto("/painel/caixa");
+  await expect(page.getByText("Recebido em pix")).toBeVisible();
+  await expect(page.getByText("Recebido em dinheiro")).toHaveCount(0); // quem conta não vê o esperado
+  await page.getByText("Fechar caixa").first().click();
+  await page.getByLabel("Dinheiro contado").fill("100");
+  page.on("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Fechar caixa" }).click();
+  await expect(page.getByText("A contagem não bate")).toBeVisible(); // falta sem observação
+  await page.getByLabel("Observação").fill("faltou 5 de troco");
+  await page.getByRole("button", { name: "Fechar caixa" }).click();
+  await expect(page.getByText("Fechamentos recentes")).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Diferença" })).toHaveCount(0);
+  await expect(page.getByText("O último fechamento deixou R$ 100,00 na gaveta.")).toBeVisible();
+
+  await page.getByText("Lançar despesa").first().click();
+  await page.getByLabel("Valor", { exact: true }).fill("20");
+  await page.getByLabel("Pago com").selectOption("pix");
+  await page.getByLabel("Descrição").fill("Cera errada");
+  await page.getByRole("button", { name: "Lançar", exact: true }).click();
+  await expect(page.getByText("Despesa lançada.")).toBeVisible();
+});
+
+test("WhatsApp: webhook autenticado, agente passa para a equipe e número oculto é atendido", async ({ page, request }) => {
+  expect((await request.post("/api/webhook/evolution?token=x", { data: zap("w1", "oi") })).status()).toBe(401);
+  expect((await request.post("/api/webhook/evolution", { data: zap("w1", "oi") })).status()).toBe(401);
+  expect((await request.post(gancho, { data: zap("w1", "vocês consertam banco?") })).status()).toBe(200);
+  expect((await request.post(gancho, { data: zap("w2", "oi", "777@lid", "Sem Número") })).status()).toBe(200);
+  expect((await request.get("/api/webhook/oficial?hub.mode=subscribe&hub.verify_token=token-teste&hub.challenge=42")).status()).toBe(200);
+  expect((await request.post("/api/webhook/oficial", { data: {} })).status()).toBe(401);
+  const bruto = JSON.stringify({ entry: [] });
+  expect((await request.post("/api/webhook/oficial", {
+    data: Buffer.from(bruto), headers: { "content-type": "application/json", "x-hub-signature-256": "sha256=" + createHmac("sha256", "segredo-teste").update(bruto).digest("hex") },
+  })).status()).toBe(200);
+
+  await entrar(page, "rui");
+  await page.goto("/painel/simulador"); // só o dono simula
+  await expect(page).toHaveURL(/\/painel$/);
+  await page.goto("/painel/whatsapp");
+  await page.getByRole("link", { name: /Maria Silva.*Responder/ }).click({ timeout: 30_000 });
+  await expect(page.getByText("vou chamar alguém da equipe", { exact: false })).toBeVisible();
+  await page.getByLabel("Resposta").fill("Oi Maria, consertamos não.");
+  await page.getByRole("button", { name: "Enviar" }).click();
+  await expect(page.getByText("Oi Maria, consertamos não.")).toBeVisible();
+  await expect(page.getByText(/equipe, simulada/)).toBeVisible({ timeout: 30_000 });
+  await captura(page, "whatsapp");
+  await page.goto("/painel/whatsapp?c=wa%3A777%40lid");
+  await expect(page.getByText(/\/a\/•••/)).toBeVisible({ timeout: 30_000 });
+});
+
+test("remarcar, cancelar pelo link e financeiro do dono", async ({ page, request }) => {
+  await entrar(page, "ana");
+  await page.goto("/painel/clientes?q=abc1d");
+  await page.getByRole("link", { name: "Maria Silva" }).click();
+  await expect(page.getByRole("heading", { name: "Maria Silva" })).toBeVisible();
+  await page.getByRole("row", { name: /ABC1D23/ }).getByRole("link").click();
+  await page.getByText("Remarcar").click();
+  await page.getByRole("group", { name: "Dia" }).getByRole("button").nth(3).click();
+  await page.getByRole("button", { name: "15:30" }).click();
+  await page.getByRole("button", { name: "Salvar novo horário" }).click();
+  await expect(page.getByText("Remarcado.")).toBeVisible();
+  await page.goto(linkCliente);
+  await expect(page.getByText("às 15:30")).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Cancelar horário" }).click();
+  await expect(page.getByRole("heading", { name: "Este horário foi cancelado." })).toBeVisible();
+
+  await page.goto("/painel/financeiro");
+  await expect(page.getByText("Recebido", { exact: true }).locator("..")).toContainText("R$ 55,00");
+  await expect(page.getByText("Diferença de caixa", { exact: true }).locator("..")).toContainText("Faltou R$ 5,00");
+  const despesa = page.getByRole("row", { name: /Cera errada/ });
+  await expect(page.getByText("Resultado", { exact: true }).locator("..")).toContainText("R$ 30,00"); // 55 - 20 - 5
+  page.once("dialog", (d) => d.accept("lançada errada"));
+  await despesa.getByRole("button", { name: "Estornar" }).click();
+  await expect(despesa.getByText("Estornado: lançada errada")).toBeVisible();
+  await expect(page.getByText("Resultado", { exact: true }).locator("..")).toContainText("R$ 50,00");
+  await captura(page, "financeiro");
+  const csv = await page.request.get(await page.getByRole("link", { name: /CSV/ }).getAttribute("href") as string);
+  expect(await csv.text()).toContain("receita;\"Lavagens\"");
+  await page.goto("/painel/agenda");
+  await captura(page, "agenda");
+  await page.goto("/painel/config?aba=registro");
+  await expect(page.getByText("Cliente (site)").first()).toBeVisible();
+
+  // sem login, nada interno responde
+  for (const u of ["/api/placa/ABC1D23", "/api/fotos/1", "/api/midia/1", "/api/exportar?mes=2026-12", "/api/horarios?data=2026-12-10&ordem=1"]) expect((await request.get(u)).status(), u).toBe(401);
+  expect((await request.get("/o/nao-existe")).status()).toBe(404);
+  expect((await request.get("/api/fotos/1?o=" + linkCliente.split("/o/")[1])).status()).toBe(404); // token de outro atendimento não abre a foto
+});

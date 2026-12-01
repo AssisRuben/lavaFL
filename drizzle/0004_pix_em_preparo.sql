@@ -1,0 +1,1 @@
+ALTER TABLE "cobrancas" ADD COLUMN "enviar_quando_pronto" boolean DEFAULT false NOT NULL;
