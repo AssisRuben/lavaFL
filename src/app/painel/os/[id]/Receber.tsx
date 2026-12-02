@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { receberPagamento } from "@/app/acoes";
+import { AbrirCaixa } from "@/componentes/AbrirCaixa";
 import { recado } from "@/componentes/Recado";
 import type { Forma } from "@/db/schema";
 import { centavos, FORMAS, reais } from "@/lib/util";
@@ -12,6 +12,8 @@ const texto = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
 type Props = {
   id: number; aberto: number; caixa: boolean;
+  /** Quanto o último fechamento deixou na gaveta, para abrir o caixa daqui. */
+  anteriorCaixa?: number;
   /** Área do QR Code (gerar, enviar, conferir). Aparece ao escolher Pix. */
   pix?: ReactNode;
   /** Pix do Mercado Pago: a baixa é sozinha, o registro à mão fica escondido. */
@@ -20,7 +22,7 @@ type Props = {
 };
 
 /** Escolher a forma não registra nada: o recebimento só vale no botão que diz o valor e a forma. */
-export function Receber({ id, aberto, caixa, pix, automatico, inicial }: Props) {
+export function Receber({ id, aberto, caixa, anteriorCaixa, pix, automatico, inicial }: Props) {
   const [forma, setForma] = useState<Forma | undefined>(inicial);
   const [valor, setValor] = useState(texto(aberto));
   const [base, setBase] = useState(aberto);
@@ -54,7 +56,10 @@ export function Receber({ id, aberto, caixa, pix, automatico, inicial }: Props) 
       {erro && <p role="alert" className="rounded-lg bg-perigo-clara px-3 py-2 text-sm font-medium text-perigo">{erro}</p>}
     </div>
   ) : (
-    <p>Para registrar {NA_FORMA[forma]}, <Link href="/painel/caixa" className="font-semibold text-agua underline">abra o caixa</Link>.</p>
+    <div className="space-y-2 rounded-xl bg-alerta-clara p-3">
+      <p className="font-semibold">O caixa está fechado. Abra aqui para registrar {NA_FORMA[forma]}.</p>
+      <AbrirCaixa anterior={anteriorCaixa} />
+    </div>
   ));
 
   return (

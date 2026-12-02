@@ -16,7 +16,7 @@ import { exigir } from "@/lib/auth";
 import { pixDisponivel } from "@/lib/cobrancas";
 import { mpConfigurado } from "@/lib/mercadopago";
 import { diasAbertos, servicosOpcoes } from "@/lib/consultas";
-import { caixaAberto, cobrancaAberta, lerConfig, TRANSICOES } from "@/lib/ordens";
+import { caixaAberto, cobrancaAberta, lerConfig, TRANSICOES, ultimoFechado } from "@/lib/ordens";
 import { dataHora } from "@/lib/tempo";
 import { duracao, FORMAS, formataTelefone, PORTES, reais } from "@/lib/util";
 import { linkOrdem } from "@/lib/whatsapp/modelos";
@@ -49,6 +49,7 @@ export default async function Ordem({ params }: PageProps<"/painel/os/[id]">) {
     db.select().from(lancamentos).where(and(eq(lancamentos.ordemId, id), eq(lancamentos.tipo, "receita"))).orderBy(asc(lancamentos.id)),
     caixaAberto(), lerConfig(), cobrancaAberta(db, id),
   ]);
+  const anteriorCaixa = !caixa && recepcao ? (await ultimoFechado())?.contadoCents ?? undefined : undefined;
   const pago = lancs.filter((x) => !x.estornadoEm).reduce((s, x) => s + x.valorCents, 0);
   const aberto = o.totalCents - pago;
   const editavel = recepcao && !["entregue", "cancelado", "faltou"].includes(o.status);
@@ -140,7 +141,7 @@ export default async function Ordem({ params }: PageProps<"/painel/os/[id]">) {
                 </tbody></table>
               )}
               {aberto <= 0 ? <p className="font-semibold text-ok">Pago</p> : (
-                <Receber id={id} aberto={aberto} caixa={!!caixa} pix={areaPix} inicial={cobranca ? "pix" : undefined}
+                <Receber id={id} aberto={aberto} caixa={!!caixa} anteriorCaixa={anteriorCaixa} pix={areaPix} inicial={cobranca ? "pix" : undefined}
                   automatico={cobranca ? cobranca.provedor === "mercadopago" : mpConfigurado()} />
               )}
               {aberto > 0 && u.papel === "dono" && !pixDisponivel(cfg) && <p className="text-sm text-suave">Para cobrar com QR Code, configure o Mercado Pago no servidor ou cadastre a chave Pix em Configurações, Loja.</p>}

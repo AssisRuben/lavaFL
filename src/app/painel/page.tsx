@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, eq, gte, inArray, lt, or } from "drizzle-orm";
+import { AbrirCaixa } from "@/componentes/AbrirCaixa";
 import { Atualizador } from "@/componentes/Atualizador";
 import { BotaoStatus } from "@/componentes/BotaoStatus";
 import { Placa } from "@/componentes/basicos";
 import { clientes, db, ordens, usuarios, veiculos, type Status } from "@/db";
 import { exigir } from "@/lib/auth";
+import { caixaAberto, ultimoFechado } from "@/lib/ordens";
 import { resumoItens, somaPaga } from "@/lib/consultas";
 import { dataLocal, horaLocal, limitesDia } from "@/lib/tempo";
 import { duracao, PORTES, reais, STATUS } from "@/lib/util";
+import { Etapas } from "./Etapas";
 
 export const metadata: Metadata = { title: "Pátio" };
 
 const COLUNAS: Status[] = ["agendado", "aguardando", "lavando", "acabamento", "pronto"];
+const CURTO: Partial<Record<Status, string>> = { agendado: "Agenda", aguardando: "Fila", lavando: "Lavando", acabamento: "Acabam.", pronto: "Pronto" };
 const PROXIMO: Partial<Record<Status, [Status, string][]>> = {
   agendado: [["aguardando", "Chegou"]],
   aguardando: [["lavando", "Iniciar lavagem"]],
@@ -32,18 +36,22 @@ export default async function Patio() {
       inArray(ordens.status, ["aguardando", "lavando", "acabamento", "pronto"]),
       and(eq(ordens.status, "agendado"), gte(ordens.inicioPrevisto, ini), lt(ordens.inicioPrevisto, fim)),
     )).orderBy(asc(ordens.inicioPrevisto));
+  const [caixa, anterior] = recepcao ? await Promise.all([caixaAberto(), ultimoFechado()]) : [];
   const agora = Date.now();
 
   return (
     <>
       <Atualizador />
       <h1 className="sr-only">Pátio</h1>
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-5">
-        {COLUNAS.map((s) => {
+      <Etapas topo={recepcao && !caixa && linhas.length > 0 && (
+        <div className="cartao mb-4 space-y-2 border-alerta bg-alerta-clara">
+          <p className="font-semibold">O caixa está fechado. Abra para receber os pagamentos de hoje.</p>
+          <AbrirCaixa anterior={anterior?.contadoCents ?? undefined} />
+        </div>
+      )} etapas={COLUNAS.map((s) => {
           const daColuna = linhas.filter((l) => l.o.status === s);
-          return (
-            <section key={s} aria-label={STATUS[s]}>
-              <h2 className="mb-2 flex items-baseline justify-between">{s === "agendado" ? "Agendados hoje" : STATUS[s]} <span className="text-suave tabular-nums">{daColuna.length}</span></h2>
+          return {
+            chave: s, nome: s === "agendado" ? "Agendados hoje" : STATUS[s], curto: CURTO[s] ?? STATUS[s], n: daColuna.length, conteudo: (
               <div className="space-y-3">
                 {!daColuna.length && <p className="rounded-xl border border-dashed border-linha px-4 py-3 text-sm text-suave">Nenhum carro</p>}
                 {daColuna.map(({ o, ...l }) => {
@@ -85,10 +93,9 @@ export default async function Patio() {
                   );
                 })}
               </div>
-            </section>
-          );
-        })}
-      </div>
+            ),
+          };
+        })} />
     </>
   );
 }

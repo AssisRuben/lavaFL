@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, eq, isNotNull } from "drizzle-orm";
-import { abrirCaixa, estornar, fecharCaixa, lancarDespesa, movimentarCaixa } from "@/app/acoes";
+import { estornar, fecharCaixa, lancarDespesa, movimentarCaixa } from "@/app/acoes";
+import { AbrirCaixa } from "@/componentes/AbrirCaixa";
 import { AcaoForm } from "@/componentes/AcaoForm";
 import { Campo, Numero, Vazio } from "@/componentes/basicos";
 import { caixas, db, lancamentos, usuarios, type Forma } from "@/db";
@@ -32,12 +33,7 @@ export default async function Caixa() {
     <div className="space-y-4">
       <h1>Caixa</h1>
       {!caixa ? (
-        <AcaoForm acao={abrirCaixa} className="cartao grid max-w-md grid-cols-1 gap-3">
-          {anterior && <p className="text-sm text-suave">O último fechamento deixou {reais(anterior.contadoCents!)} na gaveta.</p>}
-          <Campo rotulo="Dinheiro na gaveta (troco)"><input name="inicial" inputMode="decimal" className="entrada" placeholder="0,00" /></Campo>
-          {anterior && <Campo rotulo="Motivo, se o valor for diferente"><input name="obs" className="entrada" maxLength={500} placeholder="Levei para o banco, pus mais troco…" /></Campo>}
-          <button className="btn">Abrir caixa</button>
-        </AcaoForm>
+        <div className="cartao max-w-xl"><AbrirCaixa anterior={anterior?.contadoCents ?? undefined} /></div>
       ) : (
         <>
           <p className="text-suave">Aberto por <b>{nomes.get(caixa.abertoPor)}</b>, {dataHora(caixa.abertoEm)}, com {reais(caixa.inicialCents)}.{caixa.aberturaObs && ` Motivo do valor: ${caixa.aberturaObs}`}</p>

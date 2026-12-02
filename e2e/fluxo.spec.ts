@@ -214,10 +214,6 @@ test("reserva: formulário do site funciona se o dono ligar", async ({ page, bro
 
 test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, browser }) => {
   await entrar(page, "rui");
-  await page.getByRole("link", { name: "Caixa" }).click();
-  await page.getByLabel("Dinheiro na gaveta").fill("100");
-  await page.getByRole("button", { name: "Abrir caixa" }).click();
-  await expect(page.getByText(/Aberto por Rui, .* com R\$ 100,00/)).toBeVisible();
 
   await page.getByRole("link", { name: "Novo carro" }).click();
   const placa = page.getByLabel("Placa"), zapNovo = page.getByLabel("WhatsApp");
@@ -273,17 +269,29 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await captura(lav, "os-lavador");
   await lav.goto("/painel");
   await semEstouro(lav);
+  // no celular, uma etapa por vez: abre na fila, onde está o carro
+  const etapas = lav.getByRole("group", { name: "Etapas" });
+  await expect(etapas.getByRole("button", { pressed: true })).toHaveText("1Fila");
+  await expect(lav.getByRole("region", { name: "Lavando" })).toBeHidden();
   await lav.getByRole("button", { name: "Iniciar lavagem" }).click();
-  await lav.getByRole("button", { name: "Pronto" }).click();
+  await expect(etapas.getByRole("button", { name: /Lavando/ })).toHaveText("1Lavando");
+  await etapas.getByRole("button", { name: /Lavando/ }).click();
+  await lav.getByRole("button", { name: "Pronto", exact: true }).click();
+  await etapas.getByRole("button", { name: /Pronto/ }).click();
   await expect(lav.getByRole("region", { name: "Pronto" }).getByText("XYZ 9K88")).toBeVisible();
   await lav.getByRole("button", { name: "Desfazer" }).click(); // toque errado: volta antes de o cliente ser avisado
   await expect(lav.getByText("Desfeito.", { exact: true })).toBeVisible();
+  await etapas.getByRole("button", { name: /Lavando/ }).click();
   await expect(lav.getByRole("region", { name: "Lavando" }).getByText("XYZ 9K88")).toBeVisible();
-  await lav.getByRole("button", { name: "Pronto" }).click();
+  await lav.getByRole("button", { name: "Pronto", exact: true }).click();
+  await etapas.getByRole("button", { name: /Pronto/ }).click();
   await expect(lav.getByRole("region", { name: "Pronto" }).getByText("XYZ 9K88")).toBeVisible();
   await captura(lav, "patio-celular");
 
   await page.goto("/painel");
+  await page.getByLabel("Dinheiro na gaveta").fill("100"); // caixa fechado com carro no pátio: abre dali mesmo
+  await page.getByRole("button", { name: "Abrir caixa" }).click();
+  await expect(page.getByText("O caixa está fechado.", { exact: false })).toHaveCount(0);
   await captura(page, "patio");
   await page.getByRole("link", { name: "Receber", exact: true }).click();
   await expect(page.getByAltText("QR Code do Pix")).toHaveCount(0);
@@ -331,6 +339,7 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await expect(page.getByText("Entregue", { exact: true })).toBeVisible();
 
   await page.goto("/painel/caixa");
+  await expect(page.getByText(/Aberto por Rui, .* com R\$ 100,00/)).toBeVisible();
   await expect(page.getByText("Recebido em pix")).toBeVisible();
   await expect(page.getByText("Recebido em dinheiro")).toHaveCount(0); // quem conta não vê o esperado
   await page.getByText("Fechar caixa").first().click();
