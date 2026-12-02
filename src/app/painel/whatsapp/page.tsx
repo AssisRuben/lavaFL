@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { encerrarConversa, reenviarMensagem, responderConversa } from "@/app/acoes";
 import { AcaoForm } from "@/componentes/AcaoForm";
 import { Atualizador } from "@/componentes/Atualizador";
+import { AtivarAlertas } from "@/componentes/Chamados";
 import { Vazio } from "@/componentes/basicos";
 import { Conversa } from "@/componentes/Conversa";
 import { clientes, conversas, db, mensagens } from "@/db";
@@ -34,6 +35,7 @@ export default async function WhatsApp({ searchParams }: PageProps<"/painel/what
       <Atualizador segundos={5} />
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto">WhatsApp</h1>
+        <AtivarAlertas />
         {simulado && u.papel === "dono" && <Link href="/painel/simulador" className="btn btn-destaque btn-p">Abrir simulador</Link>}
       </div>
       {simulado && <p className="rounded-lg bg-alerta-clara px-3 py-2">Modo simulado: as mensagens ficam registradas aqui, mas nada é enviado ao cliente.</p>}

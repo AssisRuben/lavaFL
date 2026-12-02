@@ -236,8 +236,11 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   expect(await zapNovo.evaluate((e: HTMLInputElement) => e.checkValidity())).toBe(true);
   await page.getByLabel("Placa").fill("ABC1D23");
   await expect(page.getByLabel("Cliente")).toHaveValue("Maria Silva"); // reconhece a placa
+  await expect(page.getByText("Marcamos o da última vez: Lavagem completa + Cera.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Lavagem completa/ })).toBeChecked(); // repete o serviço da última visita
   await page.getByLabel("Placa").fill("XYZ9K88");
   await expect(page.getByLabel("Cliente")).toHaveValue(""); // não herda o cliente anterior
+  await expect(page.getByRole("checkbox", { name: /Lavagem completa/ })).not.toBeChecked(); // nem o serviço dele
   await page.getByText("SUV").click();
   await page.getByLabel("Cliente").fill("João Souza");
   await page.getByLabel("WhatsApp").fill("(11) 92222-3333");
@@ -362,6 +365,7 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
 });
 
 test("WhatsApp: webhook autenticado, agente passa para a equipe e número oculto é atendido", async ({ page, request }) => {
+  test.setTimeout(150_000);
   expect((await request.post("/api/webhook/evolution?token=x", { data: zap("w1", "oi") })).status()).toBe(401);
   expect((await request.post("/api/webhook/evolution", { data: zap("w1", "oi") })).status()).toBe(401);
   expect((await request.post(gancho, { data: zap("w1", "vocês consertam banco?") })).status()).toBe(200);
@@ -377,7 +381,20 @@ test("WhatsApp: webhook autenticado, agente passa para a equipe e número oculto
   await page.goto("/painel/simulador"); // só o dono simula
   await expect(page).toHaveURL(/\/painel$/);
   await page.goto("/painel/whatsapp");
-  await page.getByRole("link", { name: /Maria Silva.*Responder/ }).click({ timeout: 30_000 });
+  await expect(page.getByRole("link", { name: /Maria Silva.*Responder/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveTitle(/^\(1\) WhatsApp/, { timeout: 15_000 }); // quantos esperam, no título da aba
+  await page.goto("/painel"); // em outra tela, um cliente novo chama: toca e avisa
+  await expect(page).toHaveTitle(/^\(1\) Pátio/);
+  const bia = "5511944445555@s.whatsapp.net"; // sem IA: a primeira mensagem recebe o link, a segunda chama a equipe
+  expect((await request.post(gancho, { data: zap("w3", "oi", bia, "Bia") })).status()).toBe(200);
+  await expect.poll(async () => (await page.request.get("/painel/whatsapp?c=5511944445555")).text(), { timeout: 30_000 }).toContain("/a/");
+  expect((await request.post(gancho, { data: zap("w4", "quero falar com alguém", bia, "Bia") })).status()).toBe(200);
+  await expect(page.getByText(/está esperando resposta no WhatsApp/)).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveTitle(/^\(2\) Pátio/);
+  await page.getByRole("link", { name: "Responder" }).click();
+  await expect(page).toHaveURL(/c=5511944445555/);
+  await page.goto("/painel/whatsapp");
+  await page.getByRole("link", { name: /Maria Silva.*Responder/ }).click();
   await expect(page.getByText("vou chamar alguém da equipe", { exact: false })).toBeVisible();
   await page.getByLabel("Resposta").fill("Oi Maria, consertamos não.");
   await page.getByRole("button", { name: "Enviar" }).click();

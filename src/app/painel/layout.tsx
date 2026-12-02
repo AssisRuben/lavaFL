@@ -2,6 +2,7 @@ import { count, eq } from "drizzle-orm";
 import { conversas, db } from "@/db";
 import { exigir } from "@/lib/auth";
 import { lerConfig } from "@/lib/ordens";
+import { Chamados } from "@/componentes/Chamados";
 import { Recados } from "@/componentes/Recado";
 import { Menu, type ItemMenu } from "./Menu";
 
@@ -26,6 +27,7 @@ export default async function PainelLayout({ children }: LayoutProps<"/painel">)
       <Menu loja={cfg.nome} links={links} podeCriar={u.papel !== "lavador"} />
       <main className="mx-auto max-w-7xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 md:pb-6">{children}</main>
       <Recados />
+      {u.papel !== "lavador" && <Chamados />}
     </div>
   );
 }
