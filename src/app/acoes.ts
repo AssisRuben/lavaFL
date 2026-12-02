@@ -140,6 +140,11 @@ export const mudarStatus = acao(TODOS, async (fd, u) => {
   await R.mudarStatus(d.id, d.de, d.para, u, d.motivo);
 });
 
+export const desfazerStatus = acao(TODOS, async (fd, u) => {
+  const saiu = await R.desfazerStatus(c.id.parse(fd.get("id")), u);
+  return saiu ? "Desfeito. O aviso ao cliente já tinha saído." : "Desfeito.";
+});
+
 export const alterarItens = acao(RECEPCAO, async (fd, u) => {
   const d = c.ler(z.object({ id: c.id, porte: c.porte, servicoIds: z.array(c.id).max(20) }), fd, ["servicoIds"]);
   await R.alterarItens(d.id, d.porte, d.servicoIds, u);

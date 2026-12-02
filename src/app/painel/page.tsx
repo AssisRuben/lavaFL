@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, asc, eq, gte, inArray, lt, or } from "drizzle-orm";
-import { AcaoForm } from "@/componentes/AcaoForm";
 import { Atualizador } from "@/componentes/Atualizador";
+import { BotaoStatus } from "@/componentes/BotaoStatus";
 import { Placa } from "@/componentes/basicos";
 import { clientes, db, ordens, usuarios, veiculos, type Status } from "@/db";
 import { exigir } from "@/lib/auth";
 import { resumoItens, somaPaga } from "@/lib/consultas";
 import { dataLocal, horaLocal, limitesDia } from "@/lib/tempo";
 import { duracao, PORTES, reais, STATUS } from "@/lib/util";
-import { mudarStatus } from "../acoes";
 
 export const metadata: Metadata = { title: "Pátio" };
 
@@ -75,13 +74,12 @@ export default async function Patio() {
                       </Link>
                       <div className="flex flex-wrap gap-2">
                         {PROXIMO[s]?.map(([para, nome], i) => (
-                          <AcaoForm key={para} acao={mudarStatus} ocultos={{ id: o.id, de: s, para }} silencioso className="flex flex-1 flex-wrap">
-                            <button className={`btn btn-p w-full ${i || s === "agendado" ? "btn-leve" : ""}`}>{nome}</button>
-                          </AcaoForm>
+                          <BotaoStatus key={para} id={o.id} placa={l.placa} de={s} para={para} rotulo={nome} className="flex-1"
+                            botao={`btn btn-p w-full ${i || s === "agendado" ? "btn-leve" : ""}`} />
                         ))}
                         {s === "pronto" && recepcao && (aberto > 0
                           ? <Link href={`/painel/os/${o.id}#pagamento`} className="btn btn-p btn-destaque w-full">Receber</Link>
-                          : <AcaoForm acao={mudarStatus} ocultos={{ id: o.id, de: s, para: "entregue" }} silencioso className="flex-1"><button className="btn btn-p w-full">Entregar</button></AcaoForm>)}
+                          : <BotaoStatus id={o.id} placa={l.placa} de={s} para="entregue" rotulo="Entregar" className="flex-1" botao="btn btn-p w-full" />)}
                       </div>
                     </article>
                   );

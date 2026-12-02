@@ -1,11 +1,11 @@
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import {
-  auditoria, bloqueios, caixas, clientes, cobrancas, config, db, fotos, lancamentos, ordemItens, ordens, servicoPrecos, servicos, veiculos,
+  auditoria, bloqueios, caixas, clientes, cobrancas, config, db, fotos, lancamentos, mensagens, ordemItens, ordens, servicoPrecos, servicos, veiculos,
   type Forma, type Porte, type Status, type Tx, type Vistoria,
 } from "@/db";
 import { avisoLigado, type TipoAviso } from "./avisos";
 import { dataHora, dataLocal, diaSemana, horaLocal, instante, limitesDia, somaDias } from "./tempo";
-import { ErroNegocio, FORMAS, reais } from "./util";
+import { DESFAZIVEIS, ErroNegocio, FORMAS, reais } from "./util";
 import { horariosLivres, ocupacaoDe, proximaVaga, type Ocupacao } from "./vagas";
 import { enfileirar } from "./whatsapp/fila";
 import * as modelos from "./whatsapp/modelos";
@@ -250,7 +250,45 @@ export async function mudarStatus(id: number, de: Status, para: Status, u: Usuar
     if (para === "faltou") await avisar(tx, o, "faltou", `faltou:${id}`, (b) => modelos.faltou(b, dataHora(o.inicioPrevisto)));
     if (para === "cancelado" && u && de === "agendado") await avisar(tx, o, "cancelado", `cancelado:${id}`, (b) => modelos.cancelado(b, dataHora(o.inicioPrevisto)));
     if (para === "cancelado") await cancelarCobranca(tx, id);
-    await auditar(tx, u, "status", `OS ${id}`, { de, para, ...(motivo ? { motivo } : {}), ...(para === "entregue" && aberto > 0 ? { pendente: aberto } : {}) });
+    const desfazivel = !!u && DESFAZIVEIS.includes(para);
+    // Avisos desta mudança esperam um pouco na fila: o toque errado pode ser desfeito antes de o cliente receber.
+    if (desfazivel) await tx.update(mensagens).set({ proximaEm: sql`now() + make_interval(secs => ${ESPERA_AVISO_S})` })
+      .where(and(eq(mensagens.ordemId, id), eq(mensagens.status, "fila"), eq(mensagens.criadoEm, sql`now()`)));
+    await auditar(tx, u, "status", `OS ${id}`, {
+      de, para, ...(motivo ? { motivo } : {}), ...(para === "entregue" && aberto > 0 ? { pendente: aberto } : {}),
+      ...(desfazivel ? { antes: { checkinEm: o.checkinEm, inicioEm: o.inicioEm, responsavelId: o.responsavelId, prontoEm: o.prontoEm, entregueEm: o.entregueEm } } : {}),
+    });
+  });
+}
+
+const ESPERA_AVISO_S = 15;
+const PRAZO_DESFAZER_S = 60;
+
+type Antes = Record<"checkinEm" | "inicioEm" | "prontoEm" | "entregueEm", string | null> & { responsavelId: number | null };
+
+/**
+ * Volta a última mudança de etapa feita por esta pessoa, se for recente e ninguém mexeu depois.
+ * Os avisos dela que ainda estão na fila são apagados. Retorna se algum aviso já tinha saído.
+ */
+export async function desfazerStatus(id: number, u: Usuario) {
+  return db.transaction(async (tx) => {
+    const o = await travarOrdem(tx, id);
+    const [a] = await tx.select().from(auditoria).where(and(
+      gt(auditoria.criadoEm, sql`now() - make_interval(secs => ${PRAZO_DESFAZER_S})`), eq(auditoria.alvo, `OS ${id}`), eq(auditoria.acao, "status"),
+    )).orderBy(desc(auditoria.id)).limit(1);
+    const d = a?.detalhes as { de: Status; para: Status; antes?: Antes } | undefined;
+    if (!a || !d?.antes || d.para !== o.status || a.usuarioId !== u.id)
+      throw new ErroNegocio("Não dá mais para desfazer. Mude a etapa pela ordem de serviço.");
+    const data = (v: string | null) => (v ? new Date(v) : null);
+    await tx.update(ordens).set({
+      status: d.de, checkinEm: data(d.antes.checkinEm), inicioEm: data(d.antes.inicioEm), responsavelId: d.antes.responsavelId,
+      prontoEm: data(d.antes.prontoEm), entregueEm: data(d.antes.entregueEm),
+    }).where(eq(ordens.id, id));
+    const daMudanca = and(eq(mensagens.ordemId, id), eq(mensagens.criadoEm, sql`(select criado_em from auditoria where id = ${a.id})`));
+    await tx.delete(mensagens).where(and(daMudanca, eq(mensagens.status, "fila")));
+    const [{ n }] = await tx.select({ n: count() }).from(mensagens).where(daMudanca);
+    await auditar(tx, u, "status_desfeito", `OS ${id}`, { de: d.para, para: d.de });
+    return n > 0;
   });
 }
 

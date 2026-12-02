@@ -143,6 +143,34 @@ test("fluxo completo: pátio, pagamento, entrega, avisos e caixa", async () => {
   expect(t[5]).toContain("Está quitado.");
 });
 
+test("toque errado no pátio: o aviso espera na fila e a mudança pode ser desfeita", async () => {
+  const o = await R.criarOrdem(agora(), caixa);
+  await R.mudarStatus(o.id, "aguardando", "lavando", lavador);
+  const [lavando] = await db.select().from(ordens).where(eq(ordens.id, o.id));
+  await R.mudarStatus(o.id, "lavando", "pronto", lavador);
+  const [aviso] = await ultimas();
+  expect(aviso.chave).toBe(`pronto:${o.id}`);
+  expect(aviso.proximaEm.getTime()).toBeGreaterThan(Date.now() + 10_000); // o cliente ainda não recebeu
+  await processarFila();
+  expect((await ultimas())[0].status).toBe("fila");
+
+  await expect(R.desfazerStatus(o.id, caixa)).rejects.toThrow("Não dá mais"); // só quem tocou desfaz
+  expect(await R.desfazerStatus(o.id, lavador)).toBe(false);
+  const [volta] = await db.select().from(ordens).where(eq(ordens.id, o.id));
+  expect([volta.status, volta.prontoEm, volta.inicioEm?.getTime(), volta.responsavelId]).toEqual(["lavando", null, lavando.inicioEm!.getTime(), lavador.id]);
+  expect((await ultimas()).some((m) => m.chave === `pronto:${o.id}`)).toBe(false);
+  await expect(R.desfazerStatus(o.id, lavador)).rejects.toThrow("Não dá mais"); // uma vez só
+
+  await R.mudarStatus(o.id, "lavando", "pronto", lavador); // o aviso volta para a fila
+  expect((await ultimas())[0].chave).toBe(`pronto:${o.id}`);
+  await db.update(mensagens).set({ status: "simulada" }).where(eq(mensagens.chave, `pronto:${o.id}`));
+  expect(await R.desfazerStatus(o.id, lavador)).toBe(true); // já tinha saído: desfaz, mas avisa
+  await db.update(auditoria).set({ criadoEm: new Date(Date.now() - 120_000) });
+  await R.mudarStatus(o.id, "lavando", "acabamento", lavador);
+  await db.update(auditoria).set({ criadoEm: new Date(Date.now() - 120_000) });
+  await expect(R.desfazerStatus(o.id, lavador)).rejects.toThrow("Não dá mais"); // passou do prazo
+});
+
 test("pagamentos simultâneos não passam do total", async () => {
   await R.abrirCaixa(0, "", caixa);
   const o = await R.criarOrdem(agora(), caixa);

@@ -276,12 +276,20 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await lav.getByRole("button", { name: "Iniciar lavagem" }).click();
   await lav.getByRole("button", { name: "Pronto" }).click();
   await expect(lav.getByRole("region", { name: "Pronto" }).getByText("XYZ 9K88")).toBeVisible();
+  await lav.getByRole("button", { name: "Desfazer" }).click(); // toque errado: volta antes de o cliente ser avisado
+  await expect(lav.getByText("Desfeito.", { exact: true })).toBeVisible();
+  await expect(lav.getByRole("region", { name: "Lavando" }).getByText("XYZ 9K88")).toBeVisible();
+  await lav.getByRole("button", { name: "Pronto" }).click();
+  await expect(lav.getByRole("region", { name: "Pronto" }).getByText("XYZ 9K88")).toBeVisible();
   await captura(lav, "patio-celular");
 
   await page.goto("/painel");
   await captura(page, "patio");
   await page.getByRole("link", { name: "Receber", exact: true }).click();
   await expect(page.getByAltText("QR Code do Pix")).toHaveCount(0);
+  const formas = page.getByRole("radiogroup", { name: "Forma de pagamento" });
+  await formas.getByText("Pix").click();
+  await expect(page.getByRole("button", { name: /^Receber/ })).toHaveCount(0); // com Mercado Pago, o registro à mão fica escondido
   await page.getByRole("button", { name: "Gerar e enviar no WhatsApp" }).click();
   await expect(page.getByAltText("QR Code do Pix")).toBeVisible();
   await expect(page.getByText(/Identificador: [A-Z0-9]{25}/)).toBeVisible();
@@ -293,8 +301,11 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   expect((await page.request.get((await midia.getAttribute("src"))!)).headers()["content-type"]).toBe("image/jpeg");
   await captura(page, "avisos");
   await page.goto(os);
+  await expect(page.getByAltText("QR Code do Pix")).toBeVisible(); // volta com o Pix já escolhido
+  await formas.getByText("Dinheiro").click(); // escolher a forma não registra nada
   await page.getByLabel("Valor a receber").fill("5,00");
-  await page.getByRole("button", { name: "Dinheiro" }).click();
+  await page.getByRole("button", { name: "Receber R$ 5,00 em dinheiro" }).click();
+  await expect(page.getByText("Recebido R$ 5,00 em dinheiro.")).toBeVisible();
   await expect(page.getByLabel("Valor a receber")).toHaveValue("50,00");
   await page.getByRole("button", { name: "Entregar" }).isVisible();
   page.once("dialog", (d) => d.accept());
@@ -302,6 +313,7 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await expect(page.getByText(/Só o dono libera/)).toBeVisible();
   await page.goto(os);
   await expect.poll(() => mp.get("ORD1").status, { timeout: 30_000 }).toBe("canceled"); // o Pix do valor antigo morreu lá também
+  await formas.getByText("Pix").click();
   await page.getByRole("button", { name: "Gerar Pix" }).click();
   await expect(page.getByText("Pix de R$ 50,00")).toBeVisible();
   await page.getByRole("button", { name: "Conferir agora" }).click();

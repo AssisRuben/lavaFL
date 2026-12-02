@@ -12,6 +12,8 @@ export const STATUS: Record<Status, string> = {
   agendado: "Agendado", aguardando: "Aguardando", lavando: "Lavando", acabamento: "Acabamento",
   pronto: "Pronto", entregue: "Entregue", cancelado: "Cancelado", faltou: "Não veio",
 };
+/** Etapas que a equipe pode desfazer logo depois do toque. Cancelar tem motivo e mexe na cobrança: não entra. */
+export const DESFAZIVEIS: Status[] = ["aguardando", "lavando", "acabamento", "pronto", "entregue", "faltou"];
 export const CATEGORIAS_DESPESA = [
   "Produtos", "Água e energia", "Salários e diárias", "Aluguel", "Manutenção", "Impostos", "Marketing", "Outras",
 ];

@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
-import { aplicarDesconto, conferirPix, enviarFotosCliente, estornar, gerarPix, mudarStatus, receberPagamento, remarcar, salvarVistoria } from "@/app/acoes";
+import { aplicarDesconto, conferirPix, enviarFotosCliente, estornar, gerarPix, remarcar, salvarVistoria } from "@/app/acoes";
 import { AcaoForm } from "@/componentes/AcaoForm";
+import { BotaoStatus } from "@/componentes/BotaoStatus";
 import { Campo, EtiquetaStatus, Placa } from "@/componentes/basicos";
 import { Copiar } from "@/componentes/Copiar";
 import { EscolhaHorario } from "@/componentes/EscolhaHorario";
@@ -13,12 +14,14 @@ import { PixQr } from "@/componentes/PixQr";
 import { clientes, db, fotos, lancamentos, ordemItens, ordens, veiculos, type Status } from "@/db";
 import { exigir } from "@/lib/auth";
 import { pixDisponivel } from "@/lib/cobrancas";
+import { mpConfigurado } from "@/lib/mercadopago";
 import { diasAbertos, servicosOpcoes } from "@/lib/consultas";
 import { caixaAberto, cobrancaAberta, lerConfig, TRANSICOES } from "@/lib/ordens";
 import { dataHora } from "@/lib/tempo";
 import { duracao, FORMAS, formataTelefone, PORTES, reais } from "@/lib/util";
 import { linkOrdem } from "@/lib/whatsapp/modelos";
 import { EditarItens } from "./EditarItens";
+import { Receber } from "./Receber";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
@@ -51,6 +54,22 @@ export default async function Ordem({ params }: PageProps<"/painel/os/[id]">) {
   const editavel = recepcao && !["entregue", "cancelado", "faltou"].includes(o.status);
   const noPatio = ["aguardando", "lavando", "acabamento", "pronto"].includes(o.status);
   const acoes = TRANSICOES[o.status].filter((s) => recepcao || !["cancelado", "faltou", "entregue"].includes(s));
+  // Área do QR Code: aparece dentro do Receber quando a forma escolhida é Pix.
+  const areaPix = recepcao && aberto > 0 && (noPatio || o.status === "entregue") && pixDisponivel(cfg) ? (
+    <div className="space-y-3 rounded-xl border border-linha p-3">
+      {cobranca?.status === "criando" ? <p role="status" className="rounded-lg bg-alerta-clara px-3 py-2">Preparando o Pix. O código aparece aqui em instantes.</p> : cobranca?.valorCents === aberto && <PixQr cobranca={cobranca} />}
+      {cobranca?.provedor === "mercadopago" && (
+        <>
+          {cobranca.status === "ativa" && <p className="text-sm text-suave">A baixa é automática quando o cliente pagar.</p>}
+          <AcaoForm acao={conferirPix} ocultos={{ id }}><button className="btn btn-leve btn-p">Conferir agora</button></AcaoForm>
+        </>
+      )}
+      <AcaoForm acao={gerarPix} ocultos={{ id }} className="flex flex-wrap gap-2">
+        {!cobranca && <button className="btn btn-leve">Gerar Pix</button>}
+        <button name="enviar" value="1" className="btn">{cobranca?.valorCents === aberto ? "Enviar no WhatsApp" : "Gerar e enviar no WhatsApp"}</button>
+      </AcaoForm>
+    </div>
+  ) : undefined;
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -68,11 +87,10 @@ export default async function Ordem({ params }: PageProps<"/painel/os/[id]">) {
           const chave = `${o.status}>${para}` as const;
           const fraco = VOLTA.has(chave) || (o.status === "lavando" && para === "acabamento");
           return (
-            <AcaoForm key={para} acao={mudarStatus} ocultos={{ id, de: o.status, para }} silencioso
+            <BotaoStatus key={para} id={id} placa={v.placa} de={o.status} para={para} rotulo={ROTULO[chave] ?? NOMES[para]}
+              botao={`btn ${para === "cancelado" ? "btn-perigo" : fraco ? "btn-leve" : ""}`}
               perguntar={para === "cancelado" ? "Motivo do cancelamento:" : undefined}
-              confirmar={para === "entregue" && aberto > 0 ? `Faltam ${reais(aberto)}. Entregar mesmo assim?` : para === "faltou" ? "Marcar que o cliente não veio?" : undefined}>
-              <button className={`btn ${para === "cancelado" ? "btn-perigo" : fraco ? "btn-leve" : ""}`}>{ROTULO[chave] ?? NOMES[para]}</button>
-            </AcaoForm>
+              confirmar={para === "entregue" && aberto > 0 ? `Faltam ${reais(aberto)}. Entregar mesmo assim?` : para === "faltou" ? "Marcar que o cliente não veio?" : undefined} />
           );
         })}
       </div>
@@ -121,37 +139,12 @@ export default async function Ordem({ params }: PageProps<"/painel/os/[id]">) {
                   ))}
                 </tbody></table>
               )}
-              {aberto <= 0 ? <p className="font-semibold text-ok">Pago</p> : !caixa ? (
-                <p>Em aberto: <b>{reais(aberto)}</b>. <Link href="/painel/caixa" className="font-semibold text-agua underline">Abra o caixa</Link> para receber.</p>
-              ) : (
-                <AcaoForm acao={receberPagamento} ocultos={{ id }} className="grid grid-cols-1 gap-3">
-                  <Campo rotulo="Valor a receber"><input key={aberto} name="valor" inputMode="decimal" className="entrada text-xl font-bold" defaultValue={(aberto / 100).toFixed(2).replace(".", ",")} required /></Campo>
-                  <div className="grid grid-cols-2 gap-2">
-                    {Object.entries(FORMAS).map(([k, n]) => <button key={k} name="forma" value={k} className="btn btn-leve">{n}</button>)}
-                  </div>
-                </AcaoForm>
+              {aberto <= 0 ? <p className="font-semibold text-ok">Pago</p> : (
+                <Receber id={id} aberto={aberto} caixa={!!caixa} pix={areaPix} inicial={cobranca ? "pix" : undefined}
+                  automatico={cobranca ? cobranca.provedor === "mercadopago" : mpConfigurado()} />
               )}
-            </section>
-          )}
-          {recepcao && aberto > 0 && (noPatio || o.status === "entregue") && (
-            <section className="cartao space-y-3">
-              <h2>Cobrança Pix</h2>
-              {!pixDisponivel(cfg) ? <p className="text-sm text-suave">Configure o Mercado Pago no servidor ou cadastre a chave Pix em Configurações, Loja.</p> : (
-                <>
-                  {cobranca?.status === "criando" ? <p role="status" className="rounded-lg bg-alerta-clara px-3 py-2">Preparando o Pix. O código aparece aqui em instantes.</p> : cobranca?.valorCents === aberto && <PixQr cobranca={cobranca} />}
-                  {cobranca?.provedor === "mercadopago" && (
-                    <>
-                      <Atualizador segundos={5} />
-                      {cobranca.status === "ativa" && <p className="text-sm text-suave">A baixa é automática quando o cliente pagar.</p>}
-                      <AcaoForm acao={conferirPix} ocultos={{ id }}><button className="btn btn-leve btn-p">Conferir agora</button></AcaoForm>
-                    </>
-                  )}
-                  <AcaoForm acao={gerarPix} ocultos={{ id }} className="flex flex-wrap gap-2">
-                    {!cobranca && <button className="btn btn-leve">Gerar Pix</button>}
-                    <button name="enviar" value="1" className="btn">{cobranca?.valorCents === aberto ? "Enviar no WhatsApp" : "Gerar e enviar no WhatsApp"}</button>
-                  </AcaoForm>
-                </>
-              )}
+              {aberto > 0 && u.papel === "dono" && !pixDisponivel(cfg) && <p className="text-sm text-suave">Para cobrar com QR Code, configure o Mercado Pago no servidor ou cadastre a chave Pix em Configurações, Loja.</p>}
+              {cobranca?.provedor === "mercadopago" && <Atualizador segundos={5} />}
             </section>
           )}
         </div>
