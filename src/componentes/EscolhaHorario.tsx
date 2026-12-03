@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Porte } from "@/db/schema";
 
 type Dia = { data: string; rotulo: string };
 
-/** Dias e horários livres para a duração escolhida. Informe serviços ou a ordem (remarcação). */
-export function EscolhaHorario({ dias, porte, ids, ordemId }: { dias: Dia[]; porte?: Porte | ""; ids?: number[]; ordemId?: number }) {
-  const [data, setData] = useState(dias[0]?.data ?? "");
+/**
+ * Dias e horários livres para a duração escolhida. Informe serviços ou a ordem (remarcação).
+ * `inicial`: vindo da agenda; a hora fica marcada assim que aparecer entre as livres.
+ */
+export function EscolhaHorario({ dias, porte, ids, ordemId, inicial }: {
+  dias: Dia[]; porte?: Porte | ""; ids?: number[]; ordemId?: number; inicial?: { data: string; hora?: string };
+}) {
+  const [data, setData] = useState(dias.some((d) => d.data === inicial?.data) ? inicial!.data : dias[0]?.data ?? "");
   const [hora, setHora] = useState("");
+  const pendente = useRef(inicial?.hora ?? "");
   const [livres, setLivres] = useState<string[] | null>(null);
   const [falhou, setFalhou] = useState(false);
   const consulta = ordemId ? `ordem=${ordemId}` : porte && ids?.length ? `porte=${porte}&servicos=${[...ids].sort().join(",")}` : "";
@@ -21,7 +27,11 @@ export function EscolhaHorario({ dias, porte, ids, ordemId }: { dias: Dia[]; por
     const ctl = new AbortController();
     fetch(`/api/horarios?data=${data}&${consulta}`, { signal: ctl.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((j) => setLivres(j.horarios))
+      .then((j: { horarios: string[] }) => {
+        setLivres(j.horarios);
+        if (pendente.current && j.horarios.includes(pendente.current)) setHora(pendente.current);
+        pendente.current = "";
+      })
       .catch(() => { if (!ctl.signal.aborted) setFalhou(true); });
     return () => ctl.abort();
   }, [data, consulta]);
@@ -34,7 +44,7 @@ export function EscolhaHorario({ dias, porte, ids, ordemId }: { dias: Dia[]; por
       <input type="hidden" name="hora" value={hora} />
       <div className="flex gap-2 overflow-x-auto p-1" role="group" aria-label="Dia">
         {dias.map((d) => (
-          <button key={d.data} type="button" aria-pressed={data === d.data} onClick={() => setData(d.data)}
+          <button key={d.data} type="button" aria-pressed={data === d.data} onClick={() => { pendente.current = ""; setData(d.data); }}
             className={`btn btn-p flex-none ${data === d.data ? "" : "btn-leve"}`}>{d.rotulo}</button>
         ))}
       </div>

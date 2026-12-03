@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, startTransition, type ReactNode } from "react";
 import type { Estado } from "@/lib/acao";
+import { usePergunta } from "./Pergunta";
 
 type Props = {
   acao: (e: Estado, fd: FormData) => Promise<Estado>;
@@ -20,6 +21,7 @@ export function AcaoForm({ acao, children, className, confirmar, perguntar, limp
   const [estado, enviar, enviando] = useActionState(acao, null);
   const ref = useRef<HTMLFormElement>(null);
   const erroRef = useRef<HTMLParagraphElement>(null);
+  const [janela, pergunta] = usePergunta();
 
   useEffect(() => {
     if (estado?.ok && limpar) ref.current?.reset();
@@ -30,18 +32,22 @@ export function AcaoForm({ acao, children, className, confirmar, perguntar, limp
     <form
       ref={ref}
       className={className}
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (confirmar && !window.confirm(confirmar)) return;
-        const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
-        if (perguntar) {
-          const r = window.prompt(perguntar)?.trim();
-          if (!r) return;
-          fd.set("motivo", r);
+        const botao = (e.nativeEvent as SubmitEvent).submitter;
+        const fd = new FormData(e.currentTarget, botao);
+        if (confirmar || perguntar) {
+          const r = await pergunta({
+            texto: confirmar, campo: perguntar?.replace(/:\s*$/, ""), botao: botao?.textContent?.trim() || "Confirmar",
+            perigo: /perigo/.test(botao?.className ?? ""),
+          });
+          if (r === null) return;
+          if (perguntar) fd.set("motivo", r);
         }
         startTransition(() => enviar(fd));
       }}
     >
+      {janela}
       {Object.entries(ocultos ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <fieldset disabled={enviando} className="contents">{children}</fieldset>
       <div aria-live="polite" className="contents">

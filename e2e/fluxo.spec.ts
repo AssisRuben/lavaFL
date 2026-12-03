@@ -6,6 +6,13 @@ test.describe.configure({ mode: "serial" });
 
 const FOTOS = process.env.CAPTURAS; // pasta para capturas de tela, opcional
 const captura = async (p: Page, nome: string) => { if (FOTOS) await p.screenshot({ path: `${FOTOS}/${nome}.png`, fullPage: true }); };
+/** Responde a janela de confirmação do app (e o motivo, se ela pedir). */
+async function confirmar(p: Page, botao: string, motivo?: string) {
+  const janela = p.getByRole("dialog");
+  if (motivo) await janela.getByRole("textbox").fill(motivo);
+  await janela.getByRole("button", { name: botao }).click();
+  await expect(janela).toBeHidden();
+}
 const semEstouro = async (p: Page) => expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 async function entrar(p: Page, login: string) {
@@ -151,8 +158,8 @@ test("cliente entra pelo link do WhatsApp, se cadastra e agenda no celular", asy
   await captura(cel, "minha");
   await semEstouro(cel);
   await cel.getByText("Meus dados").click();
-  cel.once("dialog", (d) => d.accept());
   await cel.getByRole("button", { name: "Sair de todos" }).click();
+  await confirmar(cel, "Sair de todos os aparelhos");
   await expect(cel.getByRole("heading", { name: "Entre pelo WhatsApp" })).toBeVisible();
 });
 
@@ -319,8 +326,8 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await expect(page.getByText("Recebido R$ 5,00 em dinheiro.")).toBeVisible();
   await expect(page.getByLabel("Valor a receber")).toHaveValue("50,00");
   await page.getByRole("button", { name: "Entregar" }).isVisible();
-  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Entregar" }).click();
+  await confirmar(page, "Entregar");
   await expect(page.getByText(/Só o dono libera/)).toBeVisible();
   await page.goto(os);
   await expect.poll(() => mp.get("ORD1").status, { timeout: 30_000 }).toBe("canceled"); // o Pix do valor antigo morreu lá também
@@ -347,11 +354,12 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await expect(page.getByText("Recebido em dinheiro")).toHaveCount(0); // quem conta não vê o esperado
   await page.getByText("Fechar caixa").first().click();
   await page.getByLabel("Dinheiro contado").fill("100");
-  page.on("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Fechar caixa" }).click();
-  await expect(page.getByText("A contagem não bate")).toBeVisible(); // falta sem observação
+  await confirmar(page, "Fechar caixa");
+  await expect(page.getByText("A contagem não bate com o sistema", { exact: false })).toBeVisible(); // falta sem observação
   await page.getByLabel("Observação").fill("faltou 5 de troco");
   await page.getByRole("button", { name: "Fechar caixa" }).click();
+  await confirmar(page, "Fechar caixa");
   await expect(page.getByText("Fechamentos recentes")).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Diferença" })).toHaveCount(0);
   await expect(page.getByText("O último fechamento deixou R$ 100,00 na gaveta.")).toBeVisible();
@@ -418,8 +426,8 @@ test("remarcar, cancelar pelo link e financeiro do dono", async ({ page, request
   await expect(page.getByText("Remarcado.")).toBeVisible();
   await page.goto(linkCliente);
   await expect(page.getByText("às 15:30")).toBeVisible();
-  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Cancelar horário" }).click();
+  await confirmar(page, "Cancelar horário");
   await expect(page.getByRole("heading", { name: "Este horário foi cancelado." })).toBeVisible();
 
   await page.goto("/painel/financeiro");
@@ -427,8 +435,11 @@ test("remarcar, cancelar pelo link e financeiro do dono", async ({ page, request
   await expect(page.getByText("Diferença de caixa", { exact: true }).locator("..")).toContainText("Faltou R$ 5,00");
   const despesa = page.getByRole("row", { name: /Cera errada/ });
   await expect(page.getByText("Resultado", { exact: true }).locator("..")).toContainText("R$ 30,00"); // 55 - 20 - 5
-  page.once("dialog", (d) => d.accept("lançada errada"));
   await despesa.getByRole("button", { name: "Estornar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Estornar" }).click(); // motivo é obrigatório: não envia vazio
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await captura(page, "pergunta");
+  await confirmar(page, "Estornar", "lançada errada");
   await expect(despesa.getByText("Estornado: lançada errada")).toBeVisible();
   await expect(page.getByText("Resultado", { exact: true }).locator("..")).toContainText("R$ 50,00");
   await captura(page, "financeiro");
@@ -436,6 +447,30 @@ test("remarcar, cancelar pelo link e financeiro do dono", async ({ page, request
   expect(await csv.text()).toContain("receita;\"Lavagens\"");
   await page.goto("/painel/agenda");
   await captura(page, "agenda");
+  // horário livre da agenda abre o novo carro já em "Agendar", com dia e hora marcados
+  await page.getByRole("navigation", { name: "Dias" }).getByRole("link").nth(2).click(); // amanhã
+  await expect(page).toHaveURL(/agenda\?data=/);
+  const amanha = page.url();
+  const vaga = page.getByRole("region", { name: "Horários livres" }).getByRole("link").first();
+  const hora = (await vaga.textContent())!;
+  await vaga.click();
+  await expect(page).toHaveURL(new RegExp(`/painel/nova\\?data=.*&hora=${hora}`));
+  await expect(page.getByRole("radio", { name: "Agendar" })).toBeChecked();
+  await page.getByLabel("Placa").fill("QWE1R23");
+  await page.getByText("Hatch").click();
+  await page.getByLabel("Cliente").fill("Teste Agenda");
+  await page.getByText("Lavagem simples").click();
+  await expect(page.getByRole("button", { name: hora, pressed: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Agendar:/ }).click();
+  await expect(page).toHaveURL(/\/painel\/os\/\d+/);
+  await expect(page.getByText(new RegExp(`Previsto: .* às ${hora}`))).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 }); // no celular, cartões em vez de tabela
+  await page.goto(amanha);
+  await expect(page.getByRole("listitem").filter({ hasText: "QWE 1R23" })).toBeVisible();
+  await expect(page.getByRole("table")).toBeHidden();
+  await semEstouro(page);
+  await captura(page, "agenda-celular");
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/painel/config?aba=registro");
   await expect(page.getByText("Cliente (site)").first()).toBeVisible();
 

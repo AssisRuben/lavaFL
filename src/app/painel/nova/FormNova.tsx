@@ -13,13 +13,14 @@ import { duracao, erroCelular, erroPlaca, formataTelefone, mascaraCelular, masca
 const mesmos = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x));
 const VAZIO = { nome: "", telefone: "", telefoneSalvo: "", modelo: "", cor: "", clienteId: "" };
 
-export function FormNova({ servicos, dias }: { servicos: ServicoOpcao[]; dias: { data: string; rotulo: string }[] }) {
+/** `inicial`: dia e hora tocados na agenda; o formulário já abre em "Agendar". */
+export function FormNova({ servicos, dias, inicial }: { servicos: ServicoOpcao[]; dias: { data: string; rotulo: string }[]; inicial?: { data: string; hora?: string } }) {
   const [placa, setPlaca] = useState("");
   const [d, setD] = useState(VAZIO);
   const [achado, setAchado] = useState("");
   const [porte, setPorte] = useState<Porte | "">("");
   const [ids, setIds] = useState<number[]>([]);
-  const [quando, setQuando] = useState<"agora" | "agendado">("agora");
+  const [quando, setQuando] = useState<"agora" | "agendado">(inicial ? "agendado" : "agora");
   const ultima = useRef("");
   const sugeridos = useRef<number[]>([]); // serviços que o sistema marcou pela última visita
   const t = total(servicos, porte, ids);
@@ -93,7 +94,7 @@ export function FormNova({ servicos, dias }: { servicos: ServicoOpcao[]; dias: {
             </label>
           ))}
         </div>
-        {quando === "agendado" && <EscolhaHorario dias={dias} porte={porte} ids={ids} />}
+        {quando === "agendado" && <EscolhaHorario dias={dias} porte={porte} ids={ids} inicial={inicial} />}
         <Campo rotulo="Observação"><textarea name="obs" className="entrada" rows={2} maxLength={500} placeholder="Opcional" /></Campo>
       </section>
       {/* Fica à vista enquanto a pessoa rola, logo acima da barra de baixo do celular. */}

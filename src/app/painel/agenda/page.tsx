@@ -29,11 +29,14 @@ export default async function Agenda({ searchParams }: PageProps<"/painel/agenda
   const h = cfg.horarios[diaSemana(data)];
   const dias = Array.from({ length: 7 }, (_, i) => somaDias(data, i - 1));
   const marcados = linhas.filter((l) => !["cancelado", "faltou"].includes(l.o.status)).length;
+  const podeMarcar = data >= dataLocal() && !fechado && !!h;
+  const novo = (hora?: string) => `/painel/nova?data=${data}${hora ? `&hora=${hora}` : ""}`;
   return (
     <div className="space-y-4">
       <Atualizador segundos={60} />
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto">Agenda</h1>
+        {podeMarcar && <Link href={novo()} className="btn btn-destaque btn-p">Agendar neste dia</Link>}
         <form className="flex gap-2"><input type="date" name="data" defaultValue={data} key={data} className="entrada w-auto" aria-label="Ir para a data" /><button className="btn btn-leve">Ir</button></form>
       </div>
       <nav className="flex gap-2 overflow-x-auto p-1" aria-label="Dias">
@@ -41,11 +44,32 @@ export default async function Agenda({ searchParams }: PageProps<"/painel/agenda
       </nav>
       <p className="text-suave">
         {fechado ? `Fechado: ${fechado.motivo}.` : h ? `Aberto das ${h.abre} às ${h.fecha}.` : "A loja não abre neste dia."}{" "}
-        {marcados} {marcados === 1 ? "carro" : "carros"}.{" "}
-        {livres.length > 0 && `Vagas de 30 min: ${livres.slice(0, 8).join(", ")}${livres.length > 8 ? "…" : ""}`}
+        {marcados} {marcados === 1 ? "carro" : "carros"}.
       </p>
-      <div className="cartao overflow-x-auto">
-        {!linhas.length ? <Vazio>Nada marcado para este dia.</Vazio> : (
+      {!linhas.length ? <div className="cartao"><Vazio>Nada marcado para este dia.</Vazio></div> : (
+        <>
+          {/* No celular, cartões; a tabela fica para telas largas. */}
+          <ul className="space-y-3 md:hidden">
+            {linhas.map(({ o, ...l }) => (
+              <li key={o.id}>
+                <Link href={`/painel/os/${o.id}`} className="cartao flex gap-3">
+                  <span className="w-12 flex-none">
+                    <b className="block text-lg tabular-nums">{horaLocal(o.inicioPrevisto)}</b>
+                    <span className="text-sm text-suave">{duracao(o.duracaoMin)}</span>
+                  </span>
+                  <span className="min-w-0 flex-1 space-y-1">
+                    <span className="flex flex-wrap items-center justify-between gap-2"><Placa v={l.placa} /><EtiquetaStatus s={o.status} /></span>
+                    <span className="block font-semibold leading-tight">{l.itens}</span>
+                    <span className="block text-sm text-suave">
+                      {[l.cliente, formataTelefone(l.telefone)].filter(Boolean).join(", ")}
+                      {o.confirmadoEm && <b className="text-ok"> · Confirmado</b>}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="cartao overflow-x-auto max-md:hidden">
           <table className="w-full min-w-[40rem]">
             <thead><tr><th>Hora</th><th>Veículo</th><th>Cliente</th><th>Serviço</th><th>Situação</th></tr></thead>
             <tbody>
@@ -60,8 +84,17 @@ export default async function Agenda({ searchParams }: PageProps<"/painel/agenda
               ))}
             </tbody>
           </table>
-        )}
-      </div>
+          </div>
+        </>
+      )}
+      {podeMarcar && livres.length > 0 && (
+        <section className="space-y-2" aria-label="Horários livres">
+          <h2>Horários livres <span className="text-sm font-normal text-suave">para 30 min. Toque para agendar.</span></h2>
+          <div className="flex flex-wrap gap-2">
+            {livres.map((hr) => <Link key={hr} href={novo(hr)} className="btn btn-leve btn-p tabular-nums">{hr}</Link>)}
+          </div>
+        </section>
+      )}
       {data >= dataLocal() && (fechado
         ? <AcaoForm acao={removerBloqueio} ocultos={{ data }} silencioso><button className="btn btn-leve">Reabrir este dia</button></AcaoForm>
         : h && (

@@ -74,6 +74,11 @@
   .gaveta::backdrop { background: rgb(6 40 79 / 0.45); }
   @starting-style { .gaveta[open] { translate: 100% 0; } }
   @media (prefers-reduced-motion: reduce) { .gaveta { transition: none; } }
+  .pergunta {
+    margin: auto; width: min(26rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 0;
+    border-radius: 1.25rem; background: #fff; color: var(--color-tinta); box-shadow: 0 1rem 3rem rgb(6 40 79 / 0.3);
+  }
+  .pergunta::backdrop { background: rgb(6 40 79 / 0.45); }
   .placa { display: inline-block; color: var(--color-tinta); border: 2px solid var(--color-tinta); border-radius: 0.375rem; overflow: hidden; background: #fff; text-align: center; line-height: 1; }
   .placa::before { content: ""; display: block; height: 0.3rem; background: #123a9c; }
   .placa b { display: block; padding: 0.2rem 0.5rem 0.25rem; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.06em; }
