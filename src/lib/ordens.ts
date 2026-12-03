@@ -425,19 +425,19 @@ export async function esperadoEmDinheiro(tx: Tx, caixa: { id: number; inicialCen
 
 /** Com diferença, só fecha com observação. A contagem recusada fica no registro: quem tenta vários valores aparece. */
 export async function fecharCaixa(contadoCents: number, obs: string, u: Usuario) {
-  const dif = await db.transaction(async (tx) => {
+  const r = await db.transaction(async (tx) => {
     const c = await exigirCaixa(tx);
     const esperado = await esperadoEmDinheiro(tx, c);
     if (contadoCents !== esperado && !obs) {
       await auditar(tx, u, "caixa_contagem_recusada", `Caixa ${c.id}`, { esperado, contado: contadoCents });
-      return null;
+      return { fechou: false, dif: contadoCents - esperado, esperado };
     }
     await tx.update(caixas).set({ fechadoPor: u.id, fechadoEm: new Date(), esperadoCents: esperado, contadoCents, obs }).where(eq(caixas.id, c.id));
     await auditar(tx, u, "caixa_fechado", `Caixa ${c.id}`, { esperado, contado: contadoCents, ...(obs ? { obs } : {}) });
-    return contadoCents - esperado;
+    return { fechou: true, dif: contadoCents - esperado, esperado };
   });
-  if (dif === null) throw new ErroNegocio("A contagem não bate com o sistema. Conte de novo; se for isso mesmo, escreva o que houve na observação.");
-  return dif;
+  if (!r.fechou) throw new ErroNegocio(`A contagem não bate com o sistema: ${r.dif < 0 ? "faltam" : "sobram"} ${reais(Math.abs(r.dif))} (esperado ${reais(r.esperado)}). Conte de novo; se for isso mesmo, escreva o que houve na observação.`);
+  return r.dif;
 }
 
 export async function movimentar(

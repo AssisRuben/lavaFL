@@ -124,11 +124,13 @@ test("cliente entra pelo link do WhatsApp, se cadastra e agenda no celular", asy
   await expect(cel.getByLabel("Seu nome")).toHaveValue("Maria Silva");
   await expect(cel.getByLabel("Quero receber promoções")).not.toBeChecked();
   await cel.getByLabel("Placa").fill("abc-1d2");
+  await expect(cel.getByLabel("Placa")).toHaveValue("ABC1D2"); // máscara: maiúsculas, sem hífen na Mercosul
   await cel.getByText("Hatch").click();
+  await expect(cel.getByText("Placa incompleta")).toBeVisible(); // avisa ao sair do campo, antes de enviar
   await captura(cel, "cadastro");
   await semEstouro(cel);
   await cel.getByRole("button", { name: "Concluir" }).click();
-  await expect(cel.getByText("Placa inválida")).toBeVisible();
+  await expect(cel).toHaveURL(/cadastro/); // placa incompleta não é enviada
   await cel.getByLabel("Placa").fill("abc1d23");
   await cel.getByRole("button", { name: "Concluir" }).click();
   await expect(cel.getByRole("heading", { name: "Oi, Maria" })).toBeVisible();
@@ -213,8 +215,10 @@ test("reserva: formulário do site funciona se o dono ligar", async ({ page, bro
   await p.getByRole("group", { name: "Dia" }).getByRole("button").nth(4).click();
   await p.getByRole("button", { name: "09:00" }).click();
   await p.getByLabel("Nome").fill("Beto");
-  await p.getByLabel("WhatsApp com DDD").fill("(11) 91111-2222");
-  await p.getByLabel("Placa").fill("MTO1A11");
+  await p.getByLabel("WhatsApp com DDD").fill("11911112222");
+  await expect(p.getByLabel("WhatsApp com DDD")).toHaveValue("(11) 91111-2222");
+  await p.getByLabel("Placa").fill("mto1a11");
+  await expect(p.getByLabel("Placa")).toHaveValue("MTO1A11");
   await p.getByRole("button", { name: "Confirmar horário" }).click();
   await expect(p.getByRole("heading", { name: "Seu horário está marcado." })).toBeVisible();
 });
@@ -312,6 +316,15 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await expect(page.getByAltText("QR Code do Pix")).toBeVisible();
   await expect(page.getByText(/Identificador: [A-Z0-9]{25}/)).toBeVisible();
   await captura(page, "os");
+  // o link do cliente mostra em que etapa o carro está
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copiar link do cliente" }).click();
+  const linkOs = await page.evaluate(() => navigator.clipboard.readText());
+  const cli = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await cli.goto(linkOs);
+  await expect(cli.getByRole("list", { name: "Andamento" }).locator("[aria-current=step]")).toHaveText("Pronto");
+  await semEstouro(cli);
+  await captura(cli, "acompanhar");
   await page.goto("/painel/whatsapp?c=5511922223333"); // cada passo da equipe virou mensagem, com a foto da entrada
   for (const t of ["já está com a gente", "fizemos a vistoria", "Começamos a lavagem", "Já pode vir buscar seu carro XYZ9K88", "br.gov.bcb.pix"]) await expect(page.getByText(t)).toBeVisible();
   const midia = page.getByAltText("Foto da conversa");
@@ -351,17 +364,17 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await page.goto("/painel/caixa");
   await expect(page.getByText(/Aberto por Rui, .* com R\$ 100,00/)).toBeVisible();
   await expect(page.getByText("Recebido em pix")).toBeVisible();
-  await expect(page.getByText("Recebido em dinheiro")).toHaveCount(0); // quem conta não vê o esperado
+  await expect(page.getByText("Recebido em dinheiro")).toBeVisible(); // todos veem o dinheiro (sem fechamento às cegas)
   await page.getByText("Fechar caixa").first().click();
   await page.getByLabel("Dinheiro contado").fill("100");
   await page.getByRole("button", { name: "Fechar caixa" }).click();
   await confirmar(page, "Fechar caixa");
-  await expect(page.getByText("A contagem não bate com o sistema", { exact: false })).toBeVisible(); // falta sem observação
+  await expect(page.getByText(/A contagem não bate com o sistema: faltam R\$ 5,00 \(esperado R\$ 105,00\)/)).toBeVisible(); // falta sem observação
   await page.getByLabel("Observação").fill("faltou 5 de troco");
   await page.getByRole("button", { name: "Fechar caixa" }).click();
   await confirmar(page, "Fechar caixa");
   await expect(page.getByText("Fechamentos recentes")).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Diferença" })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Diferença" })).toBeVisible();
   await expect(page.getByText("O último fechamento deixou R$ 100,00 na gaveta.")).toBeVisible();
 
   await page.getByText("Lançar despesa").first().click();

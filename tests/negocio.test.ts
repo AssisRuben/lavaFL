@@ -115,7 +115,7 @@ test("fluxo completo: pátio, pagamento, entrega, avisos e caixa", async () => {
   await R.movimentar({ tipo: "despesa", categoria: "Produtos", descricao: "", valorCents: 1000, forma: "pix", data: dataLocal() }, caixa);
   await expect(R.movimentar({ tipo: "sangria", categoria: "Sangria", descricao: "", valorCents: 99999, forma: "dinheiro", data: "" }, caixa)).rejects.toThrow("suficiente");
   // 100 + 33 - 50 = 83; contou 80
-  await expect(R.fecharCaixa(8000, "", caixa)).rejects.toThrow("não bate"); // diferença exige explicação
+  await expect(R.fecharCaixa(8000, "", caixa)).rejects.toThrow(/não bate com o sistema: faltam R\$\s3,00/); // diferença exige explicação e diz quanto
   expect(await R.caixaAberto()).toBeTruthy();
   expect((await db.select().from(auditoria)).filter((a) => a.acao === "caixa_contagem_recusada")).toHaveLength(1);
   expect(await R.fecharCaixa(8000, "troco errado", caixa)).toBe(-300);

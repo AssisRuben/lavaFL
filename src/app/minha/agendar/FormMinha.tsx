@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AcaoForm } from "@/componentes/AcaoForm";
 import { Campo, Placa } from "@/componentes/basicos";
 import { BarraTotal } from "@/componentes/BarraTotal";
+import { EntradaPlaca } from "@/componentes/EntradaMascara";
 import { EscolhaHorario } from "@/componentes/EscolhaHorario";
 import { disponiveis, EscolhaPorte, EscolhaServicos, type ServicoOpcao } from "@/componentes/Servicos";
 import type { Porte } from "@/db/schema";
@@ -40,7 +41,7 @@ export function FormMinha({ servicos, dias, carros, copia }: {
         </div>
         {carro ? <><input type="hidden" name="placa" value={carro.placa} /><input type="hidden" name="porte" value={carro.porte} /></> : (
           <div className="space-y-3">
-            <Campo rotulo="Placa"><input name="placa" className="entrada uppercase" maxLength={8} autoComplete="off" placeholder="ABC1D23" required /></Campo>
+            <Campo rotulo="Placa"><EntradaPlaca required /></Campo>
             <EscolhaPorte porte={porteNovo} mudar={(p) => { setPorteNovo(p); setIds(disponiveis(servicos, p, ids)); }} />
           </div>
         )}

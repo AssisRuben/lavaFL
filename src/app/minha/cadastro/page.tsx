@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AcaoForm } from "@/componentes/AcaoForm";
 import { Campo } from "@/componentes/basicos";
+import { EntradaCelular, EntradaPlaca } from "@/componentes/EntradaMascara";
 import { Topo } from "@/componentes/Marca";
 import { visitante } from "@/lib/clienteAuth";
 import { lerConfig } from "@/lib/ordens";
@@ -24,8 +25,8 @@ export default async function Cadastro() {
       <main className="mx-auto max-w-lg space-y-4 px-4 pb-8">
       <AcaoForm acao={cadastrar} className="cartao grid grid-cols-1 gap-4">
         <Campo rotulo="Seu nome"><input name="nome" className="entrada" defaultValue={v.nomePerfil} autoComplete="name" required maxLength={80} /></Campo>
-        {!v.telefone && <Campo rotulo="Telefone para contato (opcional)"><input name="telefone" className="entrada" inputMode="tel" autoComplete="tel-national" /></Campo>}
-        <Campo rotulo="Placa"><input name="placa" className="entrada uppercase" autoCapitalize="characters" autoComplete="off" placeholder="ABC1D23" maxLength={8} required /></Campo>
+        {!v.telefone && <Campo rotulo="Celular para contato (opcional)"><EntradaCelular /></Campo>}
+        <Campo rotulo="Placa"><EntradaPlaca required /></Campo>
         <fieldset>
           <legend className="mb-1 text-sm font-semibold">Porte</legend>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

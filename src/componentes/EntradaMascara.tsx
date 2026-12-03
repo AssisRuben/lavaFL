@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { erroCelular, erroPlaca, mascaraCelular, mascaraPlaca } from "@/lib/util";
 
 type Props = Omit<ComponentProps<"input">, "onChange" | "onBlur" | "value"> & {
   value: string;
@@ -34,6 +35,15 @@ export function EntradaMascara({ value, mascara, mudar, validar, completo, certo
 
   useEffect(() => { ref.current?.setCustomValidity(erro); }, [erro]); // não deixa enviar errado
 
+  const mudarRef = useRef(mudar);
+  useEffect(() => { mudarRef.current = mudar; });
+  useEffect(() => { // formulário limpo depois de salvar: o valor guardado também zera
+    const f = ref.current?.form;
+    const limpar = () => { mudarRef.current(""); setSaiu(false); };
+    f?.addEventListener("reset", limpar);
+    return () => f?.removeEventListener("reset", limpar);
+  }, []);
+
   return (
     <>
       <input {...resto} ref={ref} value={value} aria-invalid={mostrar && !!erro} aria-describedby={aviso ? idAviso : undefined}
@@ -48,5 +58,25 @@ export function EntradaMascara({ value, mascara, mudar, validar, completo, certo
         }} />
       <small id={idAviso} aria-live="polite" className={`block text-sm font-medium ${erro ? "text-perigo" : "text-ok"}`}>{aviso}</small>
     </>
+  );
+}
+
+type Pronta = Omit<ComponentProps<"input">, "onChange" | "onBlur" | "value" | "defaultValue"> & { inicial?: string };
+
+/** Placa com máscara e aviso na hora, guardando o próprio valor (serve em formulário do servidor). */
+export function EntradaPlaca({ inicial = "", ...resto }: Pronta) {
+  const [v, setV] = useState(mascaraPlaca(inicial));
+  return (
+    <EntradaMascara name="placa" value={v} mascara={mascaraPlaca} mudar={setV} validar={erroPlaca} completo={8}
+      className="entrada font-semibold tracking-wider" placeholder="ABC1D23" autoCapitalize="characters" autoComplete="off" {...resto} />
+  );
+}
+
+/** Celular com DDD, com máscara e aviso na hora. */
+export function EntradaCelular({ inicial = "", ...resto }: Pronta) {
+  const [v, setV] = useState(mascaraCelular(inicial));
+  return (
+    <EntradaMascara name="telefone" value={v} mascara={mascaraCelular} mudar={setV} validar={erroCelular} completo={15} certo="Formato correto."
+      className="entrada" inputMode="tel" autoComplete="tel-national" placeholder="(11) 98765-4321" {...resto} />
   );
 }

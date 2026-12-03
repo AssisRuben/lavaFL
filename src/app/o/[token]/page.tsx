@@ -6,6 +6,7 @@ import { Atualizador } from "@/componentes/Atualizador";
 import { Campo, EtiquetaStatus, Placa } from "@/componentes/basicos";
 import { Topo } from "@/componentes/Marca";
 import { PixQr } from "@/componentes/PixQr";
+import { Progresso } from "@/componentes/Progresso";
 import { EscolhaHorario } from "@/componentes/EscolhaHorario";
 import { clientes, db, fotos, ordemItens, ordens, veiculos } from "@/db";
 import { visitante } from "@/lib/clienteAuth";
@@ -49,7 +50,7 @@ export default async function Acompanhar({ params }: PageProps<"/o/[token]">) {
       </Topo>
       <main className="mx-auto max-w-lg space-y-4 px-4 pb-8">
       {(andamento || cobranca) && <Atualizador segundos={cobranca && aberto > 0 ? 5 : 30} />}
-      <EtiquetaStatus s={o.status} />
+      {andamento && o.status !== "agendado" ? <Progresso status={o.status} /> : <EtiquetaStatus s={o.status} />}
       {o.status === "agendado" && <p className="text-lg font-semibold">{dataHora(o.inicioPrevisto)}{o.confirmadoEm && " (confirmado)"}</p>}
       {["aguardando", "lavando", "acabamento"].includes(o.status) && <p className="text-lg">Previsão: <b>{fimPrevisto(o)}</b></p>}
       {cfg.endereco && andamento && <p className="text-suave">{cfg.endereco}</p>}

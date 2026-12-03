@@ -23,8 +23,7 @@ export default async function Caixa() {
     db.select().from(caixas).where(isNotNull(caixas.fechadoEm)).orderBy(desc(caixas.id)).limit(10),
     db.select({ id: usuarios.id, nome: usuarios.nome }).from(usuarios),
   ]);
-  const dono = u.papel === "dono"; // quem conta a gaveta não vê o esperado
-  const formas = (Object.keys(FORMAS) as Forma[]).filter((f) => dono || f !== "dinheiro");
+  const formas = Object.keys(FORMAS) as Forma[];
   const anterior = fechados[0];
   const nomes = new Map(equipe.map((e) => [e.id, e.nome]));
   const soma = (f: Forma) => lancs.filter(({ l }) => l.tipo === "receita" && l.forma === f && !l.estornadoEm).reduce((s, { l }) => s + l.valorCents, 0);
@@ -37,8 +36,8 @@ export default async function Caixa() {
       ) : (
         <>
           <p className="text-suave">Aberto por <b>{nomes.get(caixa.abertoPor)}</b>, {dataHora(caixa.abertoEm)}, com {reais(caixa.inicialCents)}.{caixa.aberturaObs && ` Motivo do valor: ${caixa.aberturaObs}`}</p>
-          <div className={`grid gap-3 ${dono ? "grid-cols-2 lg:grid-cols-5" : "grid-cols-1 sm:grid-cols-3"}`}>
-            {dono && <Numero rotulo="Dinheiro na gaveta" valor={reais(esperado)} />}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <Numero rotulo="Dinheiro na gaveta" valor={reais(esperado)} detalhe="Troco, mais o recebido, menos o retirado" />
             {formas.map((f) => <Numero key={f} rotulo={`Recebido em ${FORMAS[f].toLowerCase()}`} valor={reais(soma(f))} />)}
           </div>
           <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -59,7 +58,7 @@ export default async function Caixa() {
                 <Campo rotulo="Observação" className="flex-1"><input name="obs" className="entrada" maxLength={500} /></Campo>
                 <button className="btn">Fechar caixa</button>
               </AcaoForm>
-              <p className="pt-2 text-sm text-suave">Conte o dinheiro da gaveta, com o troco. Se a contagem não bater, a observação é obrigatória.</p>
+              <p className="pt-2 text-sm text-suave">Conte o dinheiro da gaveta, com o troco. O sistema espera <b>{reais(esperado)}</b>; se a contagem não bater, a observação é obrigatória.</p>
             </details>
           </div>
         </>
@@ -105,10 +104,10 @@ export default async function Caixa() {
         <section className="cartao overflow-x-auto">
           <h2>Fechamentos recentes</h2>
           <table className="mt-2 w-full min-w-[44rem]">
-            <thead><tr><th>Abertura</th><th>Fechamento</th>{dono && <th className="num">Esperado</th>}<th className="num">Contado</th>{dono && <th className="num">Diferença</th>}<th>Obs.</th></tr></thead>
+            <thead><tr><th>Abertura</th><th>Fechamento</th><th className="num">Esperado</th><th className="num">Contado</th><th className="num">Diferença</th><th>Obs.</th></tr></thead>
             <tbody>{fechados.map((c) => {
               const dif = c.contadoCents! - c.esperadoCents!;
-              return <tr key={c.id}><td>{dataHora(c.abertoEm)}<span className="block text-sm text-suave">{nomes.get(c.abertoPor)}</span></td><td>{dataHora(c.fechadoEm!)}<span className="block text-sm text-suave">{nomes.get(c.fechadoPor!)}</span></td>{dono && <td className="num">{reais(c.esperadoCents!)}</td>}<td className="num">{reais(c.contadoCents!)}</td>{dono && <td className={`num font-semibold ${dif < 0 ? "text-perigo" : dif > 0 ? "text-ok" : ""}`}>{reais(dif)}</td>}<td>{c.aberturaObs && <span className="block">Abriu com {reais(c.inicialCents)}: {c.aberturaObs}</span>}{c.obs}</td></tr>;
+              return <tr key={c.id}><td>{dataHora(c.abertoEm)}<span className="block text-sm text-suave">{nomes.get(c.abertoPor)}</span></td><td>{dataHora(c.fechadoEm!)}<span className="block text-sm text-suave">{nomes.get(c.fechadoPor!)}</span></td><td className="num">{reais(c.esperadoCents!)}</td><td className="num">{reais(c.contadoCents!)}</td><td className={`num font-semibold ${dif < 0 ? "text-perigo" : dif > 0 ? "text-ok" : ""}`}>{reais(dif)}</td><td>{c.aberturaObs && <span className="block">Abriu com {reais(c.inicialCents)}: {c.aberturaObs}</span>}{c.obs}</td></tr>;
             })}</tbody>
           </table>
         </section>

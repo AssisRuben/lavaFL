@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { AcaoForm } from "@/componentes/AcaoForm";
 import { BarraTotal } from "@/componentes/BarraTotal";
 import { Campo } from "@/componentes/basicos";
+import { EntradaCelular, EntradaPlaca } from "@/componentes/EntradaMascara";
 import { EscolhaHorario } from "@/componentes/EscolhaHorario";
 import { disponiveis, EscolhaPorte, EscolhaServicos, type ServicoOpcao } from "@/componentes/Servicos";
 import { linkWhats } from "@/componentes/Whats";
@@ -62,8 +63,8 @@ export function FormAgendar({ servicos, dias, formulario, whatsapp }: {
         <h2>Seus dados</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo rotulo="Nome"><input name="nome" className="entrada" autoComplete="name" required maxLength={80} /></Campo>
-          <Campo rotulo="WhatsApp com DDD"><input name="telefone" className="entrada" inputMode="tel" autoComplete="tel-national" placeholder="(11) 98765-4321" required /></Campo>
-          <Campo rotulo="Placa"><input name="placa" className="entrada uppercase" autoCapitalize="characters" autoComplete="off" placeholder="ABC1D23" maxLength={8} required /></Campo>
+          <Campo rotulo="WhatsApp com DDD"><EntradaCelular required /></Campo>
+          <Campo rotulo="Placa"><EntradaPlaca required /></Campo>
           <Campo rotulo="Modelo (opcional)"><input name="modelo" className="entrada" placeholder="Onix prata" maxLength={60} /></Campo>
         </div>
         <Campo rotulo="Observação (opcional)"><textarea name="obs" className="entrada" rows={2} maxLength={500} /></Campo>

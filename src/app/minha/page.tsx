@@ -3,7 +3,9 @@ import Link from "next/link";
 import { AcaoForm } from "@/componentes/AcaoForm";
 import { Atualizador } from "@/componentes/Atualizador";
 import { Campo, EtiquetaStatus, Placa, Vazio } from "@/componentes/basicos";
+import { EntradaPlaca } from "@/componentes/EntradaMascara";
 import { Topo } from "@/componentes/Marca";
+import { Progresso } from "@/componentes/Progresso";
 import { db } from "@/db";
 import { atendimentosDo, ultimaLavagem, veiculosDo } from "@/lib/atendimentos";
 import { exigirCliente } from "@/lib/clienteAuth";
@@ -14,8 +16,7 @@ import { novoVeiculo, preferencias, sairDeTudo } from "./acoes";
 
 export const metadata: Metadata = { title: "Minha área" };
 
-const ETAPAS = ["aguardando", "lavando", "acabamento", "pronto"] as const;
-const NOMES = { aguardando: "Na fila", lavando: "Lavando", acabamento: "Acabamento", pronto: "Pronto" };
+const NO_PATIO = ["aguardando", "lavando", "acabamento", "pronto"];
 
 export default async function Minha() {
   const { cliente } = await exigirCliente();
@@ -29,7 +30,7 @@ export default async function Minha() {
       <main className="mx-auto max-w-2xl space-y-6 px-4 pb-8">
       {abertos.length > 0 && <Atualizador segundos={30} />}
       {abertos.map(({ o, placa, modelo, itens, pago }) => {
-        const etapa = ETAPAS.indexOf(o.status as (typeof ETAPAS)[number]);
+        const etapa = NO_PATIO.indexOf(o.status);
         const aberto = o.totalCents - pago;
         return (
           <Link key={o.id} href={`/o/${o.token}`} className="cartao block space-y-3">
@@ -39,11 +40,7 @@ export default async function Minha() {
             </div>
             {etapa < 0 ? <p className="text-lg font-semibold">{dataHora(o.inicioPrevisto)}</p> : (
               <>
-                <ol className="grid grid-cols-4 gap-1.5 text-sm">
-                  {ETAPAS.map((e, i) => (
-                    <li key={e} aria-current={i === etapa ? "step" : undefined} className={`border-t-4 pt-1 ${i <= etapa ? "border-turquesa font-semibold" : "border-linha text-suave"}`}>{NOMES[e]}</li>
-                  ))}
-                </ol>
+                <Progresso status={o.status} />
                 {o.status !== "pronto" && <p>Previsão: <b>{fimPrevisto(o)}</b></p>}
               </>
             )}
@@ -65,7 +62,7 @@ export default async function Minha() {
         <details>
           <summary className="font-semibold text-agua">Adicionar veículo</summary>
           <AcaoForm acao={novoVeiculo} limpar className="grid grid-cols-2 gap-3 pt-3">
-            <Campo rotulo="Placa"><input name="placa" className="entrada uppercase" maxLength={8} autoComplete="off" required /></Campo>
+            <Campo rotulo="Placa"><EntradaPlaca required /></Campo>
             <Campo rotulo="Porte"><select name="porte" className="entrada">{Object.entries(PORTES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Campo>
             <Campo rotulo="Modelo"><input name="modelo" className="entrada" /></Campo>
             <Campo rotulo="Cor"><input name="cor" className="entrada" /></Campo>
