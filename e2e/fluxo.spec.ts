@@ -326,7 +326,7 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await semEstouro(cli);
   await captura(cli, "acompanhar");
   await page.goto("/painel/whatsapp?c=5511922223333"); // cada passo da equipe virou mensagem, com a foto da entrada
-  for (const t of ["já está com a gente", "fizemos a vistoria", "Começamos a lavagem", "Já pode vir buscar seu carro XYZ9K88", "br.gov.bcb.pix"]) await expect(page.getByText(t)).toBeVisible();
+  for (const t of ["já está com a gente", "fizemos a vistoria", "começamos a lavagem de seu carro XYZ9K88","Já pode vir buscar seu carro XYZ9K88", "br.gov.bcb.pix"]) await expect(page.getByText(t)).toBeVisible();
   const midia = page.getByAltText("Foto da conversa");
   await expect(midia).toHaveCount(1);
   expect((await page.request.get((await midia.getAttribute("src"))!)).headers()["content-type"]).toBe("image/jpeg");

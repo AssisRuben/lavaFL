@@ -137,7 +137,12 @@ export const novaOrdem = acao(RECEPCAO, async (fd, u) => {
 
 export const mudarStatus = acao(TODOS, async (fd, u) => {
   const d = c.ler(z.object({ id: c.id, de: c.status, para: c.status, motivo: c.texto(200) }), fd);
-  await R.mudarStatus(d.id, d.de, d.para, u, d.motivo);
+  const avisado = await R.mudarStatus(d.id, d.de, d.para, u, d.motivo);
+  // Devolvido para o recado do pátio: a equipe precisa saber se o cliente ficou sabendo.
+  if (avisado === "sem_contato") return "Cliente sem WhatsApp: avise pessoalmente.";
+  if (avisado === "repetido") return "O cliente já tinha recebido este aviso.";
+  if (avisado !== "fila") return "";
+  return provedor().nome === "simulado" ? "WhatsApp não conectado: o cliente não recebe o aviso." : "O cliente vai receber o aviso no WhatsApp.";
 });
 
 export const desfazerStatus = acao(TODOS, async (fd, u) => {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { aplicarDesconto, conferirPix, enviarFotosCliente, estornar, gerarPix, remarcar, salvarVistoria } from "@/app/acoes";
 import { AcaoForm } from "@/componentes/AcaoForm";
 import { BotaoStatus } from "@/componentes/BotaoStatus";
@@ -11,12 +11,13 @@ import { EscolhaHorario } from "@/componentes/EscolhaHorario";
 import { Atualizador } from "@/componentes/Atualizador";
 import { BotaoFoto } from "@/componentes/Foto";
 import { PixQr } from "@/componentes/PixQr";
-import { clientes, db, fotos, lancamentos, ordemItens, ordens, veiculos, type Status } from "@/db";
+import { Conversa } from "@/componentes/Conversa";
+import { clientes, db, fotos, lancamentos, mensagens, ordemItens, ordens, veiculos, type Status } from "@/db";
 import { exigir } from "@/lib/auth";
 import { pixDisponivel } from "@/lib/cobrancas";
 import { mpConfigurado } from "@/lib/mercadopago";
 import { diasAbertos, servicosOpcoes } from "@/lib/consultas";
-import { caixaAberto, cobrancaAberta, lerConfig, TRANSICOES, ultimoFechado } from "@/lib/ordens";
+import { caixaAberto, cobrancaAberta, contatoDaOrdem, lerConfig, TRANSICOES, ultimoFechado } from "@/lib/ordens";
 import { dataHora } from "@/lib/tempo";
 import { duracao, FORMAS, formataTelefone, PORTES, reais } from "@/lib/util";
 import { linkOrdem } from "@/lib/whatsapp/modelos";
@@ -43,12 +44,14 @@ export default async function Ordem({ params }: PageProps<"/painel/os/[id]">) {
   if (!l) notFound();
   const { o, c, v } = l;
   const recepcao = u.papel !== "lavador";
-  const [itens, imgs, lancs, caixa, cfg, cobranca] = await Promise.all([
+  const [itens, imgs, lancs, caixa, cfg, cobranca, avisos] = await Promise.all([
     db.select().from(ordemItens).where(eq(ordemItens.ordemId, id)).orderBy(asc(ordemItens.id)),
     db.select().from(fotos).where(eq(fotos.ordemId, id)).orderBy(asc(fotos.id)),
     db.select().from(lancamentos).where(and(eq(lancamentos.ordemId, id), eq(lancamentos.tipo, "receita"))).orderBy(asc(lancamentos.id)),
     caixaAberto(), lerConfig(), cobrancaAberta(db, id),
+    recepcao ? db.select().from(mensagens).where(eq(mensagens.ordemId, id)).orderBy(desc(mensagens.id)).limit(30) : [],
   ]);
+  const contato = recepcao ? (await contatoDaOrdem(db, o)).contato : null;
   const anteriorCaixa = !caixa && recepcao ? (await ultimoFechado())?.contadoCents ?? undefined : undefined;
   const pago = lancs.filter((x) => !x.estornadoEm).reduce((s, x) => s + x.valorCents, 0);
   const aberto = o.totalCents - pago;
@@ -169,6 +172,18 @@ export default async function Ordem({ params }: PageProps<"/painel/os/[id]">) {
             </ul>
             {recepcao && <Copiar texto={linkOrdem(o.token)} rotulo="Copiar link do cliente" />}
           </section>
+
+          {recepcao && (
+            <section className="cartao space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2>Avisos ao cliente</h2>
+                {contato && <Link href={`/painel/whatsapp?c=${encodeURIComponent(contato)}`} className="text-sm font-semibold text-agua underline">Abrir conversa</Link>}
+              </div>
+              {!contato
+                ? <p className="rounded-lg bg-alerta-clara px-3 py-2 text-sm">Cliente sem WhatsApp: os avisos não são enviados. Cadastre o telefone em <Link href={`/painel/clientes/${c.id}`} className="font-semibold underline">dados do cliente</Link>.</p>
+                : avisos.length ? <Conversa msgs={avisos} /> : <p className="text-sm text-suave">Nenhum aviso ainda.</p>}
+            </section>
+          )}
 
           {recepcao && o.status === "agendado" && (
             <details className="cartao">

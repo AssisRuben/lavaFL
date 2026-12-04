@@ -8,8 +8,8 @@ export const CORPOS = {
   lembrete_horario: "Oi, {{1}}! Passando pra lembrar do seu horário {{2}}, placa {{3}}. Podemos confirmar? Se precisar mudar: {{4}} .",
   veiculo_recebido: "{{1}}, {{2}} já está com a gente. A previsão é ficar pronto por volta das {{3}}. Acompanhe aqui: {{4}} .",
   vistoria_registrada: "{{1}}, fizemos a vistoria de entrada. Avarias anotadas: {{2}}. Registro completo: {{3}} .",
-  lavagem_iniciada: "Começamos a lavagem, {{1}}. Previsão de término: {{2}}.",
-  acabamento_iniciado: "Quase lá, {{1}}! Estamos no acabamento. Previsão: {{2}}.",
+  lavagem_iniciada: "{{1}}, começamos a lavagem de {{2}}. Previsão de término: {{3}}. Acompanhe: {{4}} .",
+  acabamento_iniciado: "Quase lá, {{1}}! {{2}} está no acabamento. Previsão: {{3}}.",
   carro_finalizado: "Finalizado, {{1}}! Já pode vir buscar {{2}}. {{3}} Detalhes: {{4}} .",
   servicos_alterados: "{{1}}, atualizamos seu atendimento: {{2}}. Novo total: {{3}}. Detalhes: {{4}} .",
   pagamento_recebido: "Recebemos {{1}} no {{2}}. {{3}} Obrigado!",
@@ -29,14 +29,15 @@ export const linkOrdem = (token: string) => url(`/o/${token}`);
 
 export type Base = { nome: string; placa: string; porte: string; token: string };
 const seuVeiculo = (b: Base) => (b.porte === "moto" ? `sua moto ${b.placa}` : `seu carro ${b.placa}`);
+const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export const confirmado = (b: Base, quando: string) => monta("agendamento_confirmado", [primeiro(b.nome), quando, b.placa, linkOrdem(b.token)]);
 export const lembrete = (b: Base, quando: string) => monta("lembrete_horario", [primeiro(b.nome), quando, b.placa, linkOrdem(b.token)]);
 export const recebido = (b: Base, previsao: string) => monta("veiculo_recebido", [primeiro(b.nome), seuVeiculo(b), previsao, linkOrdem(b.token)]);
 export const vistoria = (b: Base, avarias: string) =>
   monta("vistoria_registrada", [primeiro(b.nome), avarias.replace(/\s+/g, " ").trim().slice(0, 300) || "nenhuma", linkOrdem(b.token)]);
-export const lavando = (b: Base, previsao: string) => monta("lavagem_iniciada", [primeiro(b.nome), previsao]);
-export const acabamento = (b: Base, previsao: string) => monta("acabamento_iniciado", [primeiro(b.nome), previsao]);
+export const lavando = (b: Base, previsao: string) => monta("lavagem_iniciada", [primeiro(b.nome), seuVeiculo(b), previsao, linkOrdem(b.token)]);
+export const acabamento = (b: Base, previsao: string) => monta("acabamento_iniciado", [primeiro(b.nome), maiuscula(seuVeiculo(b)), previsao]);
 export const finalizado = (b: Base, aberto: string | null) =>
   monta("carro_finalizado", [primeiro(b.nome), seuVeiculo(b), aberto ? `Falta pagar ${aberto}.` : "Está tudo pago.", linkOrdem(b.token)]);
 export const alterado = (b: Base, itens: string, total: string) => monta("servicos_alterados", [primeiro(b.nome), itens, total, linkOrdem(b.token)]);

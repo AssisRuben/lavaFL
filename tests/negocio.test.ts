@@ -145,7 +145,8 @@ test("fluxo completo: pátio, pagamento, entrega, avisos e caixa", async () => {
 
 test("toque errado no pátio: o aviso espera na fila e a mudança pode ser desfeita", async () => {
   const o = await R.criarOrdem(agora(), caixa);
-  await R.mudarStatus(o.id, "aguardando", "lavando", lavador);
+  expect(await R.mudarStatus(o.id, "aguardando", "lavando", lavador)).toBe("fila"); // a equipe fica sabendo que o cliente foi avisado
+  expect((await ultimas())[0].texto).toMatch(/^Maria, começamos a lavagem de seu carro ABC1D23\. Previsão de término: \d\d:\d\d\. Acompanhe: http/);
   const [lavando] = await db.select().from(ordens).where(eq(ordens.id, o.id));
   await R.mudarStatus(o.id, "lavando", "pronto", lavador);
   const [aviso] = await ultimas();
@@ -169,6 +170,18 @@ test("toque errado no pátio: o aviso espera na fila e a mudança pode ser desfe
   await R.mudarStatus(o.id, "lavando", "acabamento", lavador);
   await db.update(auditoria).set({ criadoEm: new Date(Date.now() - 120_000) });
   await expect(R.desfazerStatus(o.id, lavador)).rejects.toThrow("Não dá mais"); // passou do prazo
+});
+
+test("a equipe sabe quando o cliente não recebe o aviso", async () => {
+  const o = await R.criarOrdem(agora(), caixa);
+  await R.mudarStatus(o.id, "aguardando", "lavando", lavador);
+  await R.mudarStatus(o.id, "lavando", "pronto", lavador);
+  await R.mudarStatus(o.id, "pronto", "acabamento", lavador);
+  expect(await R.mudarStatus(o.id, "acabamento", "pronto", lavador)).toBe("repetido"); // não manda "pronto" duas vezes
+
+  const semTel = await R.criarOrdem(agora({ placa: "XYZ1A23", telefone: null, nome: "Zé" }), caixa);
+  expect(await R.mudarStatus(semTel.id, "aguardando", "lavando", lavador)).toBe("sem_contato");
+  expect(await R.mudarStatus(semTel.id, "lavando", "aguardando", lavador)).toBeNull(); // voltar para a fila não avisa ninguém
 });
 
 test("pagamentos simultâneos não passam do total", async () => {

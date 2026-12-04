@@ -183,11 +183,16 @@ type OrdemAviso = { id: number; clienteId: number; veiculoId: number; porte: Por
 export const fimPrevisto = (o: { inicioEm: Date | null; inicioPrevisto: Date; duracaoMin: number }) =>
   horaLocal(new Date((o.inicioEm ?? o.inicioPrevisto).getTime() + o.duracaoMin * 60_000));
 
+/** O que aconteceu com o aviso, para a equipe saber se o cliente ficou sabendo. */
+export type Avisado = "fila" | "repetido" | "desligado" | "sem_contato";
+
 /** Aviso automático ao cliente. `chave` impede repetição se a equipe voltar e avançar a mesma etapa. */
-export async function avisar(tx: Tx, o: OrdemAviso, tipo: TipoAviso, chave: string, monta: (b: modelos.Base) => modelos.Aviso) {
-  if (!avisoLigado(await lerConfig(tx), tipo)) return;
+export async function avisar(tx: Tx, o: OrdemAviso, tipo: TipoAviso, chave: string, monta: (b: modelos.Base) => modelos.Aviso): Promise<Avisado> {
+  if (!avisoLigado(await lerConfig(tx), tipo)) return "desligado";
   const c = await contatoDaOrdem(tx, o);
-  await enfileirar(tx, { contato: c.contato, ordemId: o.id, chave, ...monta({ nome: c.nome, placa: c.placa, porte: o.porte, token: o.token }) });
+  if (!c.contato) return "sem_contato";
+  const nova = await enfileirar(tx, { contato: c.contato, ordemId: o.id, chave, ...monta({ nome: c.nome, placa: c.placa, porte: o.porte, token: o.token }) });
+  return nova ? "fila" : "repetido";
 }
 
 /** Manda ao cliente as fotos ainda não enviadas. Retorna quantas entraram na fila. */
@@ -236,19 +241,20 @@ export async function mudarStatus(id: number, de: Status, para: Status, u: Usuar
 
     const previsao = fimPrevisto({ ...o, inicioEm: para === "lavando" ? o.inicioEm ?? agora : o.inicioEm });
     const falta = aberto > 0 ? reais(aberto) : null;
+    let avisado: Avisado | null = null;
     if (para === "aguardando" && de !== "lavando") {
       const fim = horaLocal(new Date(Math.max(agora.getTime(), o.inicioPrevisto.getTime()) + o.duracaoMin * 60_000));
-      await avisar(tx, o, "chegada", `chegada:${id}`, (b) => modelos.recebido(b, fim));
+      avisado = await avisar(tx, o, "chegada", `chegada:${id}`, (b) => modelos.recebido(b, fim));
     }
-    if (para === "lavando" && de === "aguardando") await avisar(tx, o, "lavando", `lavando:${id}`, (b) => modelos.lavando(b, previsao));
-    if (para === "acabamento" && de === "lavando") await avisar(tx, o, "acabamento", `acabamento:${id}`, (b) => modelos.acabamento(b, previsao));
+    if (para === "lavando" && de === "aguardando") avisado = await avisar(tx, o, "lavando", `lavando:${id}`, (b) => modelos.lavando(b, previsao));
+    if (para === "acabamento" && de === "lavando") avisado = await avisar(tx, o, "acabamento", `acabamento:${id}`, (b) => modelos.acabamento(b, previsao));
     if (para === "pronto") {
-      await avisar(tx, o, "pronto", `pronto:${id}`, (b) => modelos.finalizado(b, falta));
+      avisado = await avisar(tx, o, "pronto", `pronto:${id}`, (b) => modelos.finalizado(b, falta));
       await enviarFotos(tx, o, ["saida"], true);
     }
-    if (para === "entregue") await avisar(tx, o, "entregue", `avaliacao:${id}`, modelos.avaliacao);
-    if (para === "faltou") await avisar(tx, o, "faltou", `faltou:${id}`, (b) => modelos.faltou(b, dataHora(o.inicioPrevisto)));
-    if (para === "cancelado" && u && de === "agendado") await avisar(tx, o, "cancelado", `cancelado:${id}`, (b) => modelos.cancelado(b, dataHora(o.inicioPrevisto)));
+    if (para === "entregue") avisado = await avisar(tx, o, "entregue", `avaliacao:${id}`, modelos.avaliacao);
+    if (para === "faltou") avisado = await avisar(tx, o, "faltou", `faltou:${id}`, (b) => modelos.faltou(b, dataHora(o.inicioPrevisto)));
+    if (para === "cancelado" && u && de === "agendado") avisado = await avisar(tx, o, "cancelado", `cancelado:${id}`, (b) => modelos.cancelado(b, dataHora(o.inicioPrevisto)));
     if (para === "cancelado") await cancelarCobranca(tx, id);
     const desfazivel = !!u && DESFAZIVEIS.includes(para);
     // Avisos desta mudança esperam um pouco na fila: o toque errado pode ser desfeito antes de o cliente receber.
@@ -258,6 +264,7 @@ export async function mudarStatus(id: number, de: Status, para: Status, u: Usuar
       de, para, ...(motivo ? { motivo } : {}), ...(para === "entregue" && aberto > 0 ? { pendente: aberto } : {}),
       ...(desfazivel ? { antes: { checkinEm: o.checkinEm, inicioEm: o.inicioEm, responsavelId: o.responsavelId, prontoEm: o.prontoEm, entregueEm: o.entregueEm } } : {}),
     });
+    return avisado;
   });
 }
 

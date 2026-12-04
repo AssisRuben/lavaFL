@@ -34,7 +34,7 @@ export function BotaoStatus({ id, placa, de, para, rotulo, className = "", botao
       Object.entries({ id, de, para, motivo }).forEach(([k, v]) => fd.set(k, String(v)));
       const r = await mudarStatus(null, fd);
       if (r?.erro) setErro(r.erro);
-      else recado({ texto: `${placa} foi para ${STATUS[para]}.`, desfazer: DESFAZIVEIS.includes(para) ? id : undefined });
+      else recado({ texto: [`${placa} foi para ${STATUS[para]}.`, r?.ok].filter(Boolean).join(" "), desfazer: DESFAZIVEIS.includes(para) ? id : undefined });
     });
   }
 
