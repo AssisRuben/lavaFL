@@ -6,7 +6,8 @@ export async function GET() {
   await connection();
   try {
     await db.execute(sql`select 1`);
-    return Response.json({ ok: true });
+    // A versão (commit) deixa a publicação automática confirmar que a imagem nova entrou no ar.
+    return Response.json({ ok: true, versao: process.env.VERSAO || "dev" });
   } catch {
     return Response.json({ ok: false }, { status: 503 });
   }

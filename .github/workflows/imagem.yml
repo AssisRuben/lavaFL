@@ -1,4 +1,4 @@
-# Monta a imagem do LavaFL no GitHub e publica em ghcr.io/assisruben/lavafl.
+# Monta a imagem do LavaFL no GitHub, publica em ghcr.io/assisruben/lavafl e implanta no Easypanel.
 # O Easypanel só baixa a imagem pronta: o montador da VPS deixou de entregar a imagem
 # ao Docker Swarm ("No such image"), e baixar de um registro não depende dele.
 name: Imagem Docker
@@ -19,6 +19,10 @@ concurrency:
 jobs:
   imagem:
     runs-on: ubuntu-latest
+    env:
+      # Webhook de implantação do applavafl (Easypanel → applavafl → Implantações). Sem ele, só publica a imagem.
+      DEPLOY_URL: ${{ secrets.EASYPANEL_DEPLOY_URL }}
+      SITE: https://lavafl.assisrubens.shop
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
@@ -35,9 +39,27 @@ jobs:
           # Sem "attestation": a imagem fica com um manifesto só, que o Swarm entende sem rodeios.
           provenance: false
           sbom: false
+          build-args: VERSAO=${{ github.sha }}
           tags: |
             ghcr.io/assisruben/lavafl:latest
             ghcr.io/assisruben/lavafl:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Implantar no Easypanel
+        if: env.DEPLOY_URL != ''
+        run: curl -fsS -m 30 -X POST "$DEPLOY_URL" -o /dev/null
+
+      # O Easypanel pode dizer "Success" com o app fora do ar: só vale quando o site responde com este commit.
+      - name: Conferir se a versão nova está no ar
+        if: env.DEPLOY_URL != ''
+        run: |
+          for i in $(seq 1 36); do
+            v=$(curl -fsS -m 10 "$SITE/api/saude" | grep -o '"versao":"[^"]*"' | cut -d'"' -f4 || true)
+            if [ "$v" = "$GITHUB_SHA" ]; then echo "No ar: $v"; exit 0; fi
+            echo "Aguardando... no ar agora: ${v:-fora do ar ou versão antiga}"
+            sleep 10
+          done
+          echo "::error::A versão nova não entrou no ar em 6 minutos. Veja o applavafl no Easypanel."
+          exit 1

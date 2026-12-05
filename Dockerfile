@@ -14,6 +14,9 @@ COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/drizzle ./drizzle
+# Commit da imagem, mostrado em /api/saude (o GitHub Actions informa; montado à mão fica "dev")
+ARG VERSAO=dev
+ENV VERSAO=$VERSAO
 USER node
 VOLUME /dados
 EXPOSE 3000
