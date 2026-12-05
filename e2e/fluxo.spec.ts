@@ -245,6 +245,15 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await expect(zapNovo).toHaveValue("(85) 98888-7777");
   await expect(page.getByText("Formato correto.")).toBeVisible();
   expect(await zapNovo.evaluate((e: HTMLInputElement) => e.checkValidity())).toBe(true);
+  // enquanto digita a placa, aparecem os cadastros; tocar preenche tudo
+  await placa.fill("");
+  await placa.pressSequentially("abc1d");
+  await expect(page.getByRole("option", { name: /ABC1D23.*Maria Silva/ })).toBeVisible();
+  await captura(page, "sugestoes");
+  await page.getByRole("option", { name: /ABC1D23.*Maria Silva/ }).click();
+  await expect(placa).toHaveValue("ABC1D23");
+  await expect(page.getByLabel("Cliente")).toHaveValue("Maria Silva");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
   await page.getByLabel("Placa").fill("ABC1D23");
   await expect(page.getByLabel("Cliente")).toHaveValue("Maria Silva"); // reconhece a placa
   await expect(page.getByText("Marcamos o da última vez: Lavagem completa + Cera.", { exact: false })).toBeVisible();
@@ -252,6 +261,14 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await page.getByLabel("Placa").fill("XYZ9K88");
   await expect(page.getByLabel("Cliente")).toHaveValue(""); // não herda o cliente anterior
   await expect(page.getByRole("checkbox", { name: /Lavagem completa/ })).not.toBeChecked(); // nem o serviço dele
+  // placa nova + cliente escolhido pelo nome = carro novo de cliente antigo
+  await page.getByLabel("Cliente").pressSequentially("silv");
+  await page.getByRole("option", { name: /Maria Silva/ }).first().click();
+  await expect(page.getByLabel("Cliente")).toHaveValue("Maria Silva");
+  await expect(page.locator("input[name=clienteId]")).toHaveValue(/^\d+$/);
+  await expect(placa).toHaveValue("XYZ9K88"); // a placa digitada fica
+  await page.reload();
+  await page.getByLabel("Placa").fill("XYZ9K88");
   await page.getByText("SUV").click();
   await page.getByLabel("Cliente").fill("João Souza");
   await page.getByLabel("WhatsApp").fill("(11) 92222-3333");
@@ -471,6 +488,8 @@ test("remarcar, cancelar pelo link e financeiro do dono", async ({ page, request
   await expect(page.getByRole("radio", { name: "Agendar" })).toBeChecked();
   await page.getByLabel("Placa").fill("QWE1R23");
   await page.getByText("Hatch").click();
+  await page.getByLabel("Cliente").pressSequentially("joao sou");
+  await expect(page.getByRole("option", { name: /João Souza/ })).toBeVisible(); // sem acento também acha
   await page.getByLabel("Cliente").fill("Teste Agenda");
   await page.getByText("Lavagem simples").click();
   await expect(page.getByRole("button", { name: hora, pressed: true })).toBeVisible();
