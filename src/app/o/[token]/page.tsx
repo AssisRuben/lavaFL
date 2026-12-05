@@ -5,7 +5,7 @@ import { AcaoForm } from "@/componentes/AcaoForm";
 import { Atualizador } from "@/componentes/Atualizador";
 import { Campo, EtiquetaStatus, Placa } from "@/componentes/basicos";
 import { Topo } from "@/componentes/Marca";
-import { PixQr } from "@/componentes/PixQr";
+import { PixCliente } from "@/componentes/PixQr";
 import { Progresso } from "@/componentes/Progresso";
 import { EscolhaHorario } from "@/componentes/EscolhaHorario";
 import { clientes, db, fotos, ordemItens, ordens, veiculos } from "@/db";
@@ -66,11 +66,25 @@ export default async function Acompanhar({ params }: PageProps<"/o/[token]">) {
         </table>
       </section>
 
-      {aberto > 0 && pixDisponivel(cfg) && ["aguardando", "lavando", "acabamento", "pronto", "entregue"].includes(o.status) && (
-        <section className="cartao">
-          {cobranca?.status === "criando" ? <p role="status">Preparando o seu Pix. O código aparece aqui em instantes.</p> : cobranca?.valorCents === aberto
-            ? <><PixQr cobranca={cobranca} /><p className="mt-2 text-sm text-suave">{cobranca.provedor === "mercadopago" ? "Assim que você pagar, esta página confirma sozinha." : "Depois de pagar, a loja confere e confirma."}</p></>
-            : <AcaoForm acao={pixSite} ocultos={{ token }} silencioso><button className="btn btn-destaque w-full">Pagar com Pix</button></AcaoForm>}
+      {aberto > 0 && ["aguardando", "lavando", "acabamento", "pronto", "entregue"].includes(o.status) && (
+        <section className="cartao space-y-3" aria-labelledby="pagamento">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="pagamento">Pagamento</h2>
+            <p className="text-lg"><span className="text-suave">{pago > 0 ? "Falta" : "Valor"}</span> <b className="tabular-nums">{reais(aberto)}</b></p>
+          </div>
+          {!pixDisponivel(cfg) ? <p className="text-suave">{o.status === "entregue" ? "Combine o pagamento com a loja." : "O pagamento é feito na retirada do carro."}</p>
+            : cobranca?.status === "criando" ? <p role="status">Preparando o seu Pix. O código aparece aqui em instantes.</p>
+            : cobranca?.valorCents === aberto ? (
+              <>
+                <PixCliente cobranca={cobranca} />
+                <p className="text-sm text-suave">{cobranca.provedor === "mercadopago" ? "Assim que você pagar, esta página confirma sozinha." : "Depois de pagar, a loja confere e confirma."}</p>
+              </>
+            ) : (
+              <>
+                <p className="text-suave">Pague agora pelo celular e retire o carro sem esperar no caixa.</p>
+                <AcaoForm acao={pixSite} ocultos={{ token }} silencioso><button className="btn btn-destaque w-full">Gerar código Pix</button></AcaoForm>
+              </>
+            )}
         </section>
       )}
 

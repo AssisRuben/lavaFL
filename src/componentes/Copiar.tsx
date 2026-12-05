@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 
-export function Copiar({ texto, rotulo }: { texto: string; rotulo: string }) {
+type Props = { texto: string; rotulo: string; copiado?: string; classe?: string };
+
+export function Copiar({ texto, rotulo, copiado = "Copiado", classe = "btn btn-leve btn-p" }: Props) {
   const [ok, setOk] = useState(false);
   return (
-    <button type="button" className="btn btn-leve btn-p" onClick={async () => {
-      try { await navigator.clipboard.writeText(texto); setOk(true); setTimeout(() => setOk(false), 2000); }
+    <button type="button" className={classe} onClick={async () => {
+      try { await navigator.clipboard.writeText(texto); setOk(true); setTimeout(() => setOk(false), 2500); }
       catch { window.prompt("Copie:", texto); }
-    }}>{ok ? "Copiado" : rotulo}</button>
+    }}>{ok ? copiado : rotulo}</button>
   );
 }
