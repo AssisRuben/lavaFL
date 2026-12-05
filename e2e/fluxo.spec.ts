@@ -267,8 +267,12 @@ test("recepção dá entrada, cobra e o lavador move o carro", async ({ page, br
   await expect(page.getByLabel("Cliente")).toHaveValue("Maria Silva");
   await expect(page.locator("input[name=clienteId]")).toHaveValue(/^\d+$/);
   await expect(placa).toHaveValue("XYZ9K88"); // a placa digitada fica
-  await page.reload();
-  await page.getByLabel("Placa").fill("XYZ9K88");
+  const clienteId = page.locator("input[name=clienteId]");
+  await page.getByLabel("Cliente").fill("Maria da Silva");
+  await expect(clienteId).toHaveValue(/^\d+$/); // corrigir o sobrenome mantém o cadastro
+  await page.getByLabel("Cliente").fill("João Souza");
+  await expect(clienteId).toHaveValue(""); // outra pessoa: a OS não vai para a Maria
+  await expect(zapNovo).toHaveValue(""); // nem os avisos para o celular dela
   await page.getByText("SUV").click();
   await page.getByLabel("Cliente").fill("João Souza");
   await page.getByLabel("WhatsApp").fill("(11) 92222-3333");

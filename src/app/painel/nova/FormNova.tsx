@@ -19,6 +19,8 @@ function Detalhe({ s, sem }: { s: Sugestao; sem: "placa" | "nome" }) {
   return <span className="text-sm text-suave">{partes.filter(Boolean).join(" · ")}</span>;
 }
 
+const primeiroNome = (n: string) => n.trim().split(/\s+/)[0].toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
 const mesmos = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x));
 const VAZIO = { nome: "", telefone: "", telefoneSalvo: "", modelo: "", cor: "", clienteId: "" };
 
@@ -37,6 +39,19 @@ export function FormNova({ servicos, dias, inicial }: { servicos: ServicoOpcao[]
   const [foco, setFoco] = useState<"placa" | "nome" | null>(null);
   const t = total(servicos, porte, ids);
   const mudar = (k: keyof typeof VAZIO) => (e: React.ChangeEvent<HTMLInputElement>) => setD({ ...d, [k]: e.target.value });
+
+  /**
+   * Trocar o primeiro nome do cliente escolhido é outra pessoa: desfaz o vínculo e limpa o telefone,
+   * senão a OS e os avisos iriam para quem foi escolhido antes. Corrigir o resto do nome mantém.
+   */
+  function mudarNome(e: React.ChangeEvent<HTMLInputElement>) {
+    const nome = e.target.value;
+    if (d.clienteId && primeiroNome(nome) !== primeiroNome(nomeEscolhido.current)) {
+      clienteDaPlaca.current = false;
+      nomeEscolhido.current = "";
+      setD({ ...d, nome, clienteId: "", telefone: "", telefoneSalvo: "" });
+    } else setD({ ...d, nome });
+  }
   const escolherPorte = (p: Porte) => { setPorte(p); setIds((a) => disponiveis(servicos, p, a)); };
 
   // Sugestões: placa enquanto incompleta (completa, a busca exata já preenche); nome até escolher alguém.
@@ -111,7 +126,7 @@ export function FormNova({ servicos, dias, inicial }: { servicos: ServicoOpcao[]
           <div onFocus={() => setFoco("nome")} onBlur={() => setFoco(null)}>
             <Sugestoes itens={porNome} aberta={foco === "nome"} escolher={escolherPeloNome}
               linha={(s) => <><b>{s.cliente?.nome}</b><Detalhe s={s} sem="nome" /></>}
-              campo={(a) => <Campo rotulo="Cliente"><input {...a} name="nome" value={d.nome} onChange={mudar("nome")} className="entrada" autoComplete="off" required /></Campo>} />
+              campo={(a) => <Campo rotulo="Cliente"><input {...a} name="nome" value={d.nome} onChange={mudarNome} className="entrada" autoComplete="off" required /></Campo>} />
           </div>
           <Campo rotulo="WhatsApp (opcional)">
             {/* Número já cadastrado (pode ser fixo) passa como está; o padrão vale para o que for digitado. */}
