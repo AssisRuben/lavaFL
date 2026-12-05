@@ -1,5 +1,19 @@
 // Troca de provedor só por configuração: WHATSAPP_PROVEDOR = simulado | evolution | oficial
 
+import { telefoneBR } from "../util";
+
+/**
+ * Modo de teste: com WHATSAPP_TESTE preenchido (números separados por vírgula), só esses contatos
+ * recebem mensagens e são atendidos. Preenchido mas sem número válido, ninguém recebe: na dúvida, não envia.
+ */
+export const modoTeste = () => !!process.env.WHATSAPP_TESTE?.trim();
+
+export function liberado(contato: string | null) {
+  if (!modoTeste()) return true;
+  const lista = process.env.WHATSAPP_TESTE!.split(",").map((n) => telefoneBR(n));
+  return !!contato && lista.includes(contato);
+}
+
 export type Envio = {
   contato: string; texto: string; imagem: Buffer | null; modelo: string | null; parametros: string[]; janelaAberta: boolean;
 };

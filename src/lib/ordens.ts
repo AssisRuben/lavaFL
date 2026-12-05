@@ -8,6 +8,7 @@ import { dataHora, dataLocal, diaSemana, horaLocal, instante, limitesDia, somaDi
 import { DESFAZIVEIS, ErroNegocio, FORMAS, reais } from "./util";
 import { horariosLivres, ocupacaoDe, proximaVaga, type Ocupacao } from "./vagas";
 import { enfileirar } from "./whatsapp/fila";
+import { liberado } from "./whatsapp/provedores";
 import * as modelos from "./whatsapp/modelos";
 import type { Usuario } from "./auth";
 
@@ -184,7 +185,7 @@ export const fimPrevisto = (o: { inicioEm: Date | null; inicioPrevisto: Date; du
   horaLocal(new Date((o.inicioEm ?? o.inicioPrevisto).getTime() + o.duracaoMin * 60_000));
 
 /** O que aconteceu com o aviso, para a equipe saber se o cliente ficou sabendo. */
-export type Avisado = "fila" | "repetido" | "desligado" | "sem_contato";
+export type Avisado = "fila" | "repetido" | "desligado" | "sem_contato" | "teste";
 
 /** Aviso automático ao cliente. `chave` impede repetição se a equipe voltar e avançar a mesma etapa. */
 export async function avisar(tx: Tx, o: OrdemAviso, tipo: TipoAviso, chave: string, monta: (b: modelos.Base) => modelos.Aviso): Promise<Avisado> {
@@ -192,7 +193,7 @@ export async function avisar(tx: Tx, o: OrdemAviso, tipo: TipoAviso, chave: stri
   const c = await contatoDaOrdem(tx, o);
   if (!c.contato) return "sem_contato";
   const nova = await enfileirar(tx, { contato: c.contato, ordemId: o.id, chave, ...monta({ nome: c.nome, placa: c.placa, porte: o.porte, token: o.token }) });
-  return nova ? "fila" : "repetido";
+  return !nova ? "repetido" : liberado(c.contato) ? "fila" : "teste";
 }
 
 /** Manda ao cliente as fotos ainda não enviadas. Retorna quantas entraram na fila. */

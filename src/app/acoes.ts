@@ -141,6 +141,7 @@ export const mudarStatus = acao(TODOS, async (fd, u) => {
   // Devolvido para o recado do pátio: a equipe precisa saber se o cliente ficou sabendo.
   if (avisado === "sem_contato") return "Cliente sem WhatsApp: avise pessoalmente.";
   if (avisado === "repetido") return "O cliente já tinha recebido este aviso.";
+  if (avisado === "teste") return "WhatsApp em teste: o aviso só sai para o número de teste.";
   if (avisado !== "fila") return "";
   return provedor().nome === "simulado" ? "WhatsApp não conectado: o cliente não recebe o aviso." : "O cliente vai receber o aviso no WhatsApp.";
 });

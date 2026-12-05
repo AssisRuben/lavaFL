@@ -3,7 +3,7 @@ import { config, conversas, db, mensagens, type Tx } from "@/db";
 import { salvarJpeg } from "../arquivos";
 import { mascararLink, resolverContato } from "../contatos";
 import { telefoneBR } from "../util";
-import { provedor } from "./provedores";
+import { liberado, provedor } from "./provedores";
 
 export type Recebida = {
   id: string; telefone: string | null; waId: string | null; nome: string; texto: string; minha: boolean;
@@ -74,6 +74,7 @@ async function guardarImagem(r: Recebida) {
 
 /** Registra a mensagem e agenda a resposta. O agente roda depois, para o webhook responder rápido. */
 export async function receber(r: Recebida) {
+  if (!liberado(r.telefone)) return; // modo de teste: os demais contatos do número não são atendidos
   const [repetida] = await db.select({ id: mensagens.id }).from(mensagens).where(eq(mensagens.externoId, r.id));
   if (repetida) return;
   const contato = await db.transaction((tx) => resolverContato(tx, r));

@@ -3,7 +3,7 @@ import { conversas, db, mensagens, type Tx } from "@/db";
 import { lerArquivo } from "../arquivos";
 import { mascararLink } from "../contatos";
 import type { Aviso } from "./modelos";
-import { ErroDefinitivo, provedor } from "./provedores";
+import { ErroDefinitivo, liberado, provedor } from "./provedores";
 
 const VALIDADE_MS = 6 * 3_600_000; // aviso atrasado demais atrapalha mais do que ajuda
 const MAX_TENTATIVAS = 5;
@@ -46,6 +46,11 @@ export async function processarFila(max = 10) {
       .returning();
     if (!m) break;
     n++;
+    if (!liberado(m.contato)) {
+      await db.update(mensagens).set({ status: "simulada", enviadaEm: new Date(), erro: "Modo de teste: só sai para os números de WHATSAPP_TESTE" })
+        .where(eq(mensagens.id, m.id));
+      continue;
+    }
     try {
       const p = provedor();
       const imagem = m.midia ? await lerArquivo(m.midia) : null;

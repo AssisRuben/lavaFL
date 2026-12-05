@@ -14,7 +14,8 @@ import { clienteDoContato, contatoDaSessao, criarAcesso, encerrarSessoes, lerAce
 import * as R from "@/lib/ordens";
 import { dataLocal, diaSemana, instante, somaDias } from "@/lib/tempo";
 import { lerEvolution, lerOficial, receber } from "@/lib/whatsapp/entrada";
-import { processarFila } from "@/lib/whatsapp/fila";
+import { enfileirar, processarFila } from "@/lib/whatsapp/fila";
+import { liberado } from "@/lib/whatsapp/provedores";
 
 let dono: Usuario, caixa: Usuario, lavador: Usuario, simples: number, completa: number, cera: number;
 const TEL = "5511987654321";
@@ -182,6 +183,33 @@ test("a equipe sabe quando o cliente não recebe o aviso", async () => {
   const semTel = await R.criarOrdem(agora({ placa: "XYZ1A23", telefone: null, nome: "Zé" }), caixa);
   expect(await R.mudarStatus(semTel.id, "aguardando", "lavando", lavador)).toBe("sem_contato");
   expect(await R.mudarStatus(semTel.id, "lavando", "aguardando", lavador)).toBeNull(); // voltar para a fila não avisa ninguém
+});
+
+test("modo de teste do WhatsApp: só o número liberado recebe e é atendido", async () => {
+  process.env.WHATSAPP_TESTE = "+55 85 8880-2116"; // sem o 9, como o WhatsApp às vezes mostra
+  const teste = "5585988802116";
+  try {
+    await enfileirar(db, { contato: TEL, texto: "para um cliente" });
+    await enfileirar(db, { contato: teste, texto: "para o teste" });
+    await processarFila();
+    const ms = await ultimas();
+    expect(ms.find((m) => m.contato === TEL)).toMatchObject({ status: "simulada", erro: expect.stringContaining("Modo de teste") });
+    expect(ms.find((m) => m.contato === teste)).toMatchObject({ status: "simulada", erro: "" }); // passou pelo provedor
+
+    await receber({ id: "t1", telefone: TEL, waId: null, nome: "Outro", texto: "oi", minha: false });
+    await receber({ id: "t2", telefone: teste, waId: null, nome: "Teste", texto: "oi", minha: false });
+    await receber({ id: "t3", telefone: null, waId: "BR.7", nome: "Oculto", texto: "oi", minha: false });
+    expect((await ultimas()).filter((m) => m.direcao === "entrada").map((m) => m.contato)).toEqual([teste]);
+
+    const o = await R.criarOrdem(agora(), caixa);
+    expect(await R.mudarStatus(o.id, "aguardando", "lavando", lavador)).toBe("teste"); // o recado não promete aviso
+
+    process.env.WHATSAPP_TESTE = " , "; // preenchido sem número válido: ninguém recebe
+    expect(liberado(teste)).toBe(false);
+  } finally {
+    delete process.env.WHATSAPP_TESTE;
+  }
+  expect(liberado(TEL)).toBe(true);
 });
 
 test("pagamentos simultâneos não passam do total", async () => {
