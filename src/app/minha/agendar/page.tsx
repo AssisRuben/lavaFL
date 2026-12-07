@@ -17,7 +17,7 @@ export default async function AgendarMinha({ searchParams }: PageProps<"/minha/a
   const copia = repetir && ultima && Number(repetir) === ultima.id ? { placa: ultima.placa, ids: ultima.servicoIds } : null;
   return (
     <>
-      <Topo nome={cfg.nome} acao={<Link href="/minha" className="font-semibold text-agua">Voltar</Link>}><h1>Agendar lavagem</h1></Topo>
+      <Topo nome={cfg.nome} acao={<Link href="/minha" className="font-semibold text-vermelho">Voltar</Link>}><h1>Agendar lavagem</h1></Topo>
       <main className="mx-auto max-w-2xl px-4 pb-32">
       <FormMinha servicos={servicos} dias={dias} carros={carros} copia={copia} />
       </main>

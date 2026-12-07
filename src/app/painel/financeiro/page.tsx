@@ -113,7 +113,7 @@ export default async function Financeiro({ searchParams }: PageProps<"/painel/fi
               return (
                 <tr key={l.id}>
                   <td className={`tabular-nums ${risco}`}>{dataCurta(l.data)}</td><td className={risco}>{TIPOS[l.tipo]}</td>
-                  <td className={risco}>{l.ordemId ? <Link href={`/painel/os/${l.ordemId}`} className="text-agua underline">OS {l.ordemId}</Link> : [l.categoria, l.descricao].filter(Boolean).join(": ")}</td>
+                  <td className={risco}>{l.ordemId ? <Link href={`/painel/os/${l.ordemId}`} className="text-vermelho underline">OS {l.ordemId}</Link> : [l.categoria, l.descricao].filter(Boolean).join(": ")}</td>
                   <td className={risco}>{FORMAS[l.forma]}</td><td className={risco}>{quem ?? "Automático"}</td>
                   <td className={`num font-semibold ${risco || (sai ? "text-perigo" : "")}`}>{sai && "- "}{reais(l.valorCents)}</td>
                   <td className="num text-sm">

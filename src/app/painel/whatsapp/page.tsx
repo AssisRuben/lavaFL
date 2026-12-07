@@ -53,8 +53,8 @@ export default async function WhatsApp({ searchParams }: PageProps<"/painel/what
         <nav className={`cartao p-2 ${contato ? "hidden lg:block" : ""}`} aria-label="Conversas">
           {!lista.length && <div className="px-2"><Vazio>As conversas aparecem aqui.</Vazio></div>}
           {lista.map(({ c, cliente }) => (
-            <Link key={c.contato} href={`?c=${encodeURIComponent(c.contato)}`} className={`block rounded-lg px-3 py-2 ${c.contato === contato ? "bg-agua-clara" : "hover:bg-nevoa"}`}>
-              <span className="flex justify-between gap-2 font-semibold">{cliente ?? (c.nome || nomeDoContato(c.contato))}{c.aguardandoHumano && <span className="etiqueta bg-turquesa text-tinta">Responder</span>}</span>
+            <Link key={c.contato} href={`?c=${encodeURIComponent(c.contato)}`} className={`block rounded-lg px-3 py-2 ${c.contato === contato ? "bg-vermelho-claro" : "hover:bg-nevoa"}`}>
+              <span className="flex justify-between gap-2 font-semibold">{cliente ?? (c.nome || nomeDoContato(c.contato))}{c.aguardandoHumano && <span className="etiqueta bg-brasa text-tinta">Responder</span>}</span>
               <span className="block text-sm text-suave">{c.aguardandoHumano && c.motivoHumano ? c.motivoHumano : dataHora(c.ultimaEm)}</span>
             </Link>
           ))}

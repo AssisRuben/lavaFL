@@ -54,7 +54,7 @@ export default async function Cliente({ params }: PageProps<"/painel/clientes/[i
             <thead><tr><th>OS</th><th>Data</th><th>Placa</th><th>Serviço</th><th className="num">Total</th><th>Situação</th></tr></thead>
             <tbody>{os.map(({ o, ...l }) => (
               <tr key={o.id}>
-                <td><Link href={`/painel/os/${o.id}`} className="font-semibold text-agua underline">{o.id}</Link></td>
+                <td><Link href={`/painel/os/${o.id}`} className="font-semibold text-vermelho underline">{o.id}</Link></td>
                 <td>{dataHora(o.inicioPrevisto)}</td><td>{l.placa}</td><td>{l.itens}</td><td className="num">{reais(o.totalCents)}</td>
                 <td><EtiquetaStatus s={o.status} />{o.status === "entregue" && l.pago < o.totalCents && <span className="block text-sm font-semibold text-perigo">Deve {reais(o.totalCents - l.pago)}</span>}</td>
               </tr>

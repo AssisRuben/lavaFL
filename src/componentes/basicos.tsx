@@ -5,8 +5,9 @@ import { STATUS } from "@/lib/util";
 export const Placa = ({ v }: { v: string }) => <span className="placa"><b>{v.slice(0, 3)} {v.slice(3)}</b></span>;
 
 const COR: Record<Status, string> = {
-  agendado: "bg-agua-clara text-agua-forte", aguardando: "bg-alerta-clara text-alerta", lavando: "bg-turquesa-clara text-turquesa-texto",
-  acabamento: "bg-turquesa-clara text-turquesa-texto", pronto: "bg-ok-clara text-ok", entregue: "bg-nevoa text-suave",
+  // Agendado ainda não chegou (só o contorno); lavando e acabamento estão no box (carvão, como a fachada).
+  agendado: "bg-white text-tinta ring-1 ring-inset ring-linha", aguardando: "bg-alerta-clara text-alerta", lavando: "bg-carvao text-white",
+  acabamento: "bg-carvao text-white", pronto: "bg-ok-clara text-ok", entregue: "bg-nevoa text-suave",
   cancelado: "bg-perigo-clara text-perigo", faltou: "bg-perigo-clara text-perigo",
 };
 export const EtiquetaStatus = ({ s }: { s: Status }) => <span className={`etiqueta ${COR[s]}`}>{STATUS[s]}</span>;

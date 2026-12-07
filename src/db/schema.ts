@@ -44,7 +44,7 @@ export const sessoes = pgTable("sessoes", {
 
 export const config = pgTable("config", {
   id: integer().primaryKey().default(1),
-  nome: text().notNull().default("LavaFL"),
+  nome: text().notNull().default("Mino's Lava Jato"),
   telefone: text().notNull().default(""),
   endereco: text().notNull().default(""),
   telefoneDono: text().notNull().default(""),

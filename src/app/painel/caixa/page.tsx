@@ -49,7 +49,7 @@ export default async function Caixa() {
                 <Campo rotulo="Descrição" className="flex-1"><input name="descricao" className="entrada" /></Campo>
                 <button className="btn btn-leve">Registrar</button>
               </AcaoForm>
-              <p className="pt-2 text-sm text-suave">Pôr é só para troco ou dinheiro do dono. Não use para venda: use <Link href="/painel/nova" className="font-semibold text-agua underline">Novo carro</Link> e receba na OS.</p>
+              <p className="pt-2 text-sm text-suave">Pôr é só para troco ou dinheiro do dono. Não use para venda: use <Link href="/painel/nova" className="font-semibold text-vermelho underline">Novo carro</Link> e receba na OS.</p>
             </details>
             <details className="cartao">
               <summary className="font-bold">Fechar caixa</summary>
@@ -88,7 +88,7 @@ export default async function Caixa() {
                 return (
                   <tr key={l.id} className={l.estornadoEm ? "text-suave line-through" : ""}>
                     <td className="tabular-nums">{horaLocal(l.criadoEm)}</td>
-                    <td>{l.ordemId ? <Link href={`/painel/os/${l.ordemId}`} className="text-agua underline">OS {l.ordemId}</Link> : [l.categoria, l.descricao].filter(Boolean).join(": ")}</td>
+                    <td>{l.ordemId ? <Link href={`/painel/os/${l.ordemId}`} className="text-vermelho underline">OS {l.ordemId}</Link> : [l.categoria, l.descricao].filter(Boolean).join(": ")}</td>
                     <td>{FORMAS[l.forma]}</td><td>{quem ?? "Automático"}</td>
                     <td className={`num font-semibold ${sai ? "text-perigo" : ""}`}>{sai && "- "}{reais(l.valorCents)}</td>
                     <td className="num">{u.papel === "dono" && !l.estornadoEm && <AcaoForm acao={estornar} ocultos={{ lancamentoId: l.id }} confirmar={l.cobrancaId ? "O Pix será devolvido ao cliente pelo Mercado Pago. Continuar?" : undefined} perguntar="Motivo do estorno:" silencioso><button className="text-sm font-semibold text-perigo">Estornar</button></AcaoForm>}</td>

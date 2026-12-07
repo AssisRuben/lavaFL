@@ -101,7 +101,7 @@ async function Loja() {
         <table><thead><tr><th>Dia</th><th>Abre</th><th>Fecha</th></tr></thead><tbody>
           {DIAS.map((n, i) => (
             <tr key={n}>
-              <td className="align-middle"><label className="flex items-center gap-2"><input type="checkbox" name={`dia${i}`} defaultChecked={!!c.horarios[i]} className="size-5 accent-agua" />{n}</label></td>
+              <td className="align-middle"><label className="flex items-center gap-2"><input type="checkbox" name={`dia${i}`} defaultChecked={!!c.horarios[i]} className="size-5 accent-vermelho" />{n}</label></td>
               <td><input type="time" name={`abre${i}`} className="entrada" defaultValue={c.horarios[i]?.abre ?? "08:00"} aria-label={`${n} abre`} /></td>
               <td><input type="time" name={`fecha${i}`} className="entrada" defaultValue={c.horarios[i]?.fecha ?? "18:00"} aria-label={`${n} fecha`} /></td>
             </tr>

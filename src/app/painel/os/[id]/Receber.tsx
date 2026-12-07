@@ -75,7 +75,7 @@ export function Receber({ id, aberto, caixa, anteriorCaixa, pix, automatico, ini
       {forma === "pix" && pix}
       {forma === "pix" && pix && automatico ? (
         <details>
-          <summary className="text-sm font-semibold text-agua">O cliente pagou por outra chave Pix?</summary>
+          <summary className="text-sm font-semibold text-vermelho">O cliente pagou por outra chave Pix?</summary>
           <div className="pt-3">
             <p className="mb-3 text-sm text-suave">Só registre à mão se o dinheiro já caiu na conta. O Pix do QR Code dá baixa sozinho.</p>
             {manual}

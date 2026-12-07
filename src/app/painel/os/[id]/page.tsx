@@ -113,11 +113,11 @@ export default async function Ordem({ params }: PageProps<"/painel/os/[id]">) {
             {editavel && (
               <>
                 <details>
-                  <summary className="font-semibold text-agua">Alterar serviços</summary>
+                  <summary className="font-semibold text-vermelho">Alterar serviços</summary>
                   <div className="pt-3"><EditarItens id={id} porteInicial={o.porte} idsIniciais={itens.map((i) => i.servicoId)} servicos={await servicosOpcoes()} /></div>
                 </details>
                 <details>
-                  <summary className="font-semibold text-agua">Desconto</summary>
+                  <summary className="font-semibold text-vermelho">Desconto</summary>
                   <AcaoForm acao={aplicarDesconto} ocultos={{ id }} className="flex flex-wrap items-end gap-3 pt-3">
                     <Campo rotulo="Valor" className="w-28"><input name="valor" inputMode="decimal" className="entrada" defaultValue={o.descontoCents ? (o.descontoCents / 100).toFixed(2).replace(".", ",") : ""} placeholder="0,00" /></Campo>
                     <Campo rotulo="Motivo" className="flex-1"><input name="motivo" className="entrada" defaultValue={o.descontoMotivo} /></Campo>
@@ -157,7 +157,7 @@ export default async function Ordem({ params }: PageProps<"/painel/os/[id]">) {
           <section className="cartao space-y-2">
             <h2>Atendimento</h2>
             {recepcao
-              ? <p><Link href={`/painel/clientes/${c.id}`} className="font-semibold text-agua underline">{c.nome}</Link> {formataTelefone(c.telefone)}</p>
+              ? <p><Link href={`/painel/clientes/${c.id}`} className="font-semibold text-vermelho underline">{c.nome}</Link> {formataTelefone(c.telefone)}</p>
               : <p>{c.nome.split(" ")[0]}</p>}
             {c.obs && recepcao && <p className="text-sm">{c.obs}</p>}
             {o.obs && <p className="rounded bg-alerta-clara px-2 py-1">{o.obs}</p>}
@@ -177,7 +177,7 @@ export default async function Ordem({ params }: PageProps<"/painel/os/[id]">) {
             <section className="cartao space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2>Avisos ao cliente</h2>
-                {contato && <Link href={`/painel/whatsapp?c=${encodeURIComponent(contato)}`} className="text-sm font-semibold text-agua underline">Abrir conversa</Link>}
+                {contato && <Link href={`/painel/whatsapp?c=${encodeURIComponent(contato)}`} className="text-sm font-semibold text-vermelho underline">Abrir conversa</Link>}
               </div>
               {!contato
                 ? <p className="rounded-lg bg-alerta-clara px-3 py-2 text-sm">Cliente sem WhatsApp: os avisos não são enviados. Cadastre o telefone em <Link href={`/painel/clientes/${c.id}`} className="font-semibold underline">dados do cliente</Link>.</p>

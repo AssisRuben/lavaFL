@@ -21,7 +21,7 @@ export function Etapas({ etapas, topo }: { etapas: Etapa[]; topo?: ReactNode }) 
           const on = e.chave === atual;
           return (
             <button key={e.chave} type="button" aria-pressed={on} aria-label={`${e.nome}: ${e.n}`} onClick={() => { setAtual(e.chave); window.scrollTo({ top: 0 }); }}
-              className={`flex min-h-14 flex-col items-center justify-center rounded-xl px-0.5 leading-tight ${on ? "bg-agua text-white shadow-sm" : e.n ? "bg-white text-tinta" : "text-suave"}`}>
+              className={`flex min-h-14 flex-col items-center justify-center rounded-xl px-0.5 leading-tight ${on ? "bg-vermelho text-white shadow-sm" : e.n ? "bg-white text-tinta" : "text-suave"}`}>
               <span className="text-lg font-bold tabular-nums">{e.n}</span>
               <span className="text-[0.7rem] font-semibold">{e.curto}</span>
             </button>

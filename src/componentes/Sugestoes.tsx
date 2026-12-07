@@ -59,7 +59,7 @@ export function Sugestoes({ itens, aberta, escolher, linha, campo }: Props) {
           {itens.map((s, i) => (
             <li key={`${s.placa}-${s.cliente?.id}`} id={`${id}-${i}`} role="option" aria-selected={i === marcado}
               onPointerDown={(e) => e.preventDefault()} onClick={() => escolher(s)}
-              className={`flex min-h-12 cursor-pointer flex-col justify-center px-3 py-1.5 ${i === marcado ? "bg-agua-clara" : "hover:bg-nevoa"}`}>
+              className={`flex min-h-12 cursor-pointer flex-col justify-center px-3 py-1.5 ${i === marcado ? "bg-vermelho-claro" : "hover:bg-nevoa"}`}>
               {linha(s)}
             </li>
           ))}

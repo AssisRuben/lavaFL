@@ -42,7 +42,7 @@ export default async function Acompanhar({ params }: PageProps<"/o/[token]">) {
   const andamento = ["agendado", "aguardando", "lavando", "acabamento", "pronto"].includes(o.status);
   return (
     <>
-      <Topo nome={cfg.nome} largura="max-w-lg" acao={meu && <a href="/minha" className="font-semibold text-agua">Minha área</a>}>
+      <Topo nome={cfg.nome} largura="max-w-lg" acao={meu && <a href="/minha" className="font-semibold text-vermelho">Minha área</a>}>
       <div className="flex items-start justify-between gap-4">
         <h1>{FRASES[o.status]}</h1>
         <Placa v={l.placa} />

@@ -37,7 +37,7 @@ export default async function Clientes({ searchParams }: PageProps<"/painel/clie
             <thead><tr><th>Nome</th><th>Telefone</th><th>Placas</th><th className="num">Visitas</th><th className="num">Total gasto</th><th>Última visita</th></tr></thead>
             <tbody>{linhas.map((l) => (
               <tr key={l.c.id}>
-                <td><Link href={`/painel/clientes/${l.c.id}`} className="font-semibold text-agua underline">{l.c.nome}</Link></td>
+                <td><Link href={`/painel/clientes/${l.c.id}`} className="font-semibold text-vermelho underline">{l.c.nome}</Link></td>
                 <td className="whitespace-nowrap">{formataTelefone(l.c.telefone)}</td><td>{l.placas}</td>
                 <td className="num">{l.visitas}</td><td className="num">{reais(l.gasto)}</td>
                 <td>{l.ultima && dataCurta(dataLocal(new Date(l.ultima)))}</td>

@@ -10,7 +10,7 @@ export function Progresso({ status }: { status: Status }) {
   return (
     <ol className="grid grid-cols-4 gap-1.5 text-sm" aria-label="Andamento">
       {ETAPAS.map((e, i) => (
-        <li key={e} aria-current={i === etapa ? "step" : undefined} className={`border-t-4 pt-1 ${i <= etapa ? "border-turquesa font-semibold" : "border-linha text-suave"}`}>{NOMES[e]}</li>
+        <li key={e} aria-current={i === etapa ? "step" : undefined} className={`border-t-4 pt-1 ${i <= etapa ? "border-brasa font-semibold" : "border-linha text-suave"}`}>{NOMES[e]}</li>
       ))}
     </ol>
   );

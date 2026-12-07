@@ -118,7 +118,7 @@ export function FormNova({ servicos, dias, inicial }: { servicos: ServicoOpcao[]
                 </Campo>
               )} />
           </div>
-          <p className="self-end pb-3 text-sm font-medium text-agua" aria-live="polite">{achado}</p>
+          <p className="self-end pb-3 text-sm font-medium text-vermelho" aria-live="polite">{achado}</p>
         </div>
         <EscolhaPorte porte={porte} mudar={escolherPorte} />
         <div className="grid gap-3 sm:grid-cols-2">

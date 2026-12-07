@@ -44,7 +44,7 @@ export default async function Minha() {
                 {o.status !== "pronto" && <p>Previsão: <b>{fimPrevisto(o)}</b></p>}
               </>
             )}
-            <p className="text-sm font-semibold text-agua">{etapa < 0 ? "Ver, mudar ou cancelar" : aberto > 0 ? `Ver e pagar ${reais(aberto)}` : "Ver detalhes e fotos"}</p>
+            <p className="text-sm font-semibold text-vermelho">{etapa < 0 ? "Ver, mudar ou cancelar" : aberto > 0 ? `Ver e pagar ${reais(aberto)}` : "Ver detalhes e fotos"}</p>
           </Link>
         );
       })}
@@ -60,7 +60,7 @@ export default async function Minha() {
           {carros.map((v) => <li key={v.id}><Placa v={v.placa} /><p className="mt-1 text-sm text-suave">{[v.modelo || PORTES[v.porte], v.cor].filter(Boolean).join(", ")}</p></li>)}
         </ul>
         <details>
-          <summary className="font-semibold text-agua">Adicionar veículo</summary>
+          <summary className="font-semibold text-vermelho">Adicionar veículo</summary>
           <AcaoForm acao={novoVeiculo} limpar className="grid grid-cols-2 gap-3 pt-3">
             <Campo rotulo="Placa"><EntradaPlaca required /></Campo>
             <Campo rotulo="Porte"><select name="porte" className="entrada">{Object.entries(PORTES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Campo>

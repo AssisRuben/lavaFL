@@ -32,7 +32,7 @@ export async function PixCliente({ cobranca }: { cobranca: Cobranca }) {
         <li>Confirme o pagamento.</li>
       </ol>
       <details>
-        <summary className="font-semibold text-agua">Pagar por outro aparelho (QR Code)</summary>
+        <summary className="font-semibold text-vermelho">Pagar por outro aparelho (QR Code)</summary>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={img} width={200} height={200} alt="QR Code do Pix" className="mx-auto mt-3" />
       </details>

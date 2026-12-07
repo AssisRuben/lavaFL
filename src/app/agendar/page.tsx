@@ -14,7 +14,7 @@ export default async function Agendar() {
   const [cfg, servicos, dias] = await Promise.all([lerConfig(), servicosOpcoes(true), diasAbertos()]);
   return (
     <>
-      <Topo nome={cfg.nome} acao={<Link href="/acesso" className="flex-none font-semibold text-agua">Já sou cliente</Link>}>
+      <Topo nome={cfg.nome} acao={<Link href="/acesso" className="flex-none font-semibold text-vermelho">Já sou cliente</Link>}>
       <h1 className="sm:text-3xl">Agende seu horário</h1>
       <p className="mt-2 text-white/85">
         Veja preços e horários{cfg.endereco && ` em ${cfg.endereco}`}. {cfg.formularioPublico ? "O pagamento é feito na loja." : "Você confirma pelo WhatsApp, sem senha."}

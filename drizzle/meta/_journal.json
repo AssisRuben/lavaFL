@@ -43,6 +43,13 @@
       "when": 1796163741351,
       "tag": "0005_caixa_abertura_obs",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796647642261,
+      "tag": "0006_nome_minos",
+      "breakpoints": true
     }
   ]
 }

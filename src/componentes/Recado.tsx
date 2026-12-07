@@ -45,15 +45,15 @@ export function Recados() {
       {atual && (
         <div key={atual.n} onPointerEnter={() => (parado.current = true)} onPointerLeave={() => (parado.current = false)}
           onFocus={() => (parado.current = true)} onBlur={() => (parado.current = false)}
-          className={`pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl py-2 pl-4 pr-2 font-medium shadow-lg ${atual.erro ? "bg-perigo text-white" : "escuro bg-marinho text-white"}`}>
+          className={`pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl py-2 pl-4 pr-2 font-medium shadow-lg ${atual.erro ? "bg-perigo text-white" : "escuro bg-carvao text-white"}`}>
           <p className="min-w-0 flex-1 py-1.5">{atual.texto}</p>
           {atual.link && (
             <Link href={atual.link.href} onClick={() => setAtual(null)}
-              className="grid min-h-11 flex-none place-items-center rounded-lg px-3 font-bold text-turquesa hover:bg-white/10">{atual.link.rotulo}</Link>
+              className="grid min-h-11 flex-none place-items-center rounded-lg px-3 font-bold text-brasa hover:bg-white/10">{atual.link.rotulo}</Link>
           )}
           {atual.desfazer && (
             <button type="button" disabled={desfazendo} onClick={() => desfazer(atual.desfazer!)}
-              className="min-h-11 flex-none rounded-lg px-3 font-bold text-turquesa hover:bg-white/10 disabled:opacity-50">
+              className="min-h-11 flex-none rounded-lg px-3 font-bold text-brasa hover:bg-white/10 disabled:opacity-50">
               {desfazendo ? "Desfazendo…" : "Desfazer"}
             </button>
           )}
