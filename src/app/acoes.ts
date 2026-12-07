@@ -12,6 +12,7 @@ import { encerrarSessao, iniciarSessao, ipCliente } from "@/lib/auth";
 import { salvarJpeg } from "@/lib/arquivos";
 import { AVISOS } from "@/lib/avisos";
 import * as c from "@/lib/campos";
+import * as K from "@/lib/conhecimento";
 import { estornarComDevolucao, gerarCobranca, verificarPagamento } from "@/lib/cobrancas";
 import { encerrarSessoes } from "@/lib/contatos";
 import { permitido, zerarLimite } from "@/lib/limite";
@@ -354,6 +355,23 @@ export const salvarLoja = acao(DONO, async (fd, u) => {
   await db.update(config).set({ ...d, horarios, avisos });
   await R.auditar(db, u, "config_alterada");
   return "Configurações salvas.";
+});
+
+// ---------- Base de conhecimento do agente ----------
+
+export const salvarConhecimento = acao(RECEPCAO, async (fd, u) => {
+  if (!fd.get("id")) fd.delete("id");
+  const d = c.ler(z.object({ id: c.id.optional(), pergunta: c.obrigatorio("a pergunta", 300), resposta: c.obrigatorio("a resposta", 2000) }), fd);
+  await K.salvarConhecimento(d);
+  await R.auditar(db, u, "conhecimento_salvo", d.id ? `Conhecimento ${d.id}` : "", { pergunta: d.pergunta });
+  return "Resposta salva. O agente já passa a usar.";
+});
+
+export const excluirConhecimento = acao(RECEPCAO, async (fd, u) => {
+  const id = c.id.parse(fd.get("id"));
+  await K.excluirConhecimento(id);
+  await R.auditar(db, u, "conhecimento_excluido", `Conhecimento ${id}`);
+  return "Removido.";
 });
 
 export const salvarServico = acao(DONO, async (fd, u) => {

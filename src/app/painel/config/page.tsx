@@ -123,7 +123,8 @@ async function Loja() {
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo rotulo="WhatsApp da loja (usado nos botões do site)"><input name="whatsappLoja" className="entrada" inputMode="tel" defaultValue={c.whatsappLoja} /></Campo>
           <Campo rotulo="Nome do agente"><input name="agenteNome" className="entrada" defaultValue={c.agenteNome} required /></Campo>
-          <Campo rotulo="Orientações para o agente" className="sm:col-span-2"><textarea name="agenteInstrucoes" className="entrada" rows={4} maxLength={2000} defaultValue={c.agenteInstrucoes} placeholder="Ex.: temos sala de espera com wi-fi. Não lavamos caminhão." /></Campo>
+          <Campo rotulo="Orientações para o agente" className="sm:col-span-2"><textarea name="agenteInstrucoes" className="entrada" rows={4} maxLength={2000} defaultValue={c.agenteInstrucoes} placeholder="Ex.: fale sempre de você para o cliente. Nunca prometa horário de entrega exato." /></Campo>
+          <p className="text-sm text-suave sm:col-span-2">Perguntas e respostas dos clientes (o que a loja faz, comodidades, regras) ficam na <Link href="/painel/conhecimento" className="font-semibold underline">base de conhecimento</Link>.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <label className="opcao"><input type="checkbox" name="botAtivo" defaultChecked={c.botAtivo} />Agente responde as mensagens</label>

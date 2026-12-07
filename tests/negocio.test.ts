@@ -4,7 +4,11 @@ import { desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { acessos, auditoria, clientes, cobrancas, config, conversas, db, fecharBanco, fotos, lancamentos, mensagens, ordens, servicos, sessoesCliente, usuarios, veiculos } from "@/db";
 import { inicializarBanco } from "@/db/inicializar";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { atenderProxima, limparResposta } from "@/lib/agente";
+import { criarServidorMcp } from "@/lib/agente/mcp";
+import * as K from "@/lib/conhecimento";
 import { cadastrarPeloWhatsapp, adicionarVeiculo, ordemDoCliente } from "@/lib/atendimentos";
 import { salvarJpeg } from "@/lib/arquivos";
 import type { Usuario } from "@/lib/auth";
@@ -45,7 +49,7 @@ beforeAll(async () => {
   cera = ss[3].id;
 });
 beforeEach(async () => {
-  await db.execute(sql`truncate cobrancas, acessos, sessoes_cliente, lancamentos, caixas, mensagens, conversas, fotos, ordem_itens, ordens, veiculos, clientes, auditoria restart identity cascade`);
+  await db.execute(sql`truncate conhecimento, cobrancas, acessos, sessoes_cliente, lancamentos, caixas, mensagens, conversas, fotos, ordem_itens, ordens, veiculos, clientes, auditoria restart identity cascade`);
   await db.update(config).set({ boxes: 2, botAtivo: true, descontoMaxPct: 10, taxaCredito: 0, taxaPix: 0, telefoneDono: "", pixChave: "", avisos: {} });
 });
 afterAll(fecharBanco);
@@ -210,6 +214,42 @@ test("modo de teste do WhatsApp: só o número liberado recebe e é atendido", a
     delete process.env.WHATSAPP_TESTE;
   }
   expect(liberado(TEL)).toBe(true);
+});
+
+test("base de conhecimento: busca sem acento e dúvida sem resposta vai para a loja", async () => {
+  await K.salvarConhecimento({ pergunta: "Vocês lavam motor?", resposta: "Lavamos sim, com cuidado nas partes elétricas." });
+  await K.salvarConhecimento({ pergunta: "Posso esperar na loja?", resposta: "Pode, temos sala de espera com café e wi-fi." });
+  await K.salvarConhecimento({ pergunta: "E se chover depois da lavagem?", resposta: "Se chover em até 24 horas, lavamos de novo sem custo." });
+  expect((await K.buscarConhecimento("oi, voces fazem lavagem de MOTOR?"))[0].pergunta).toBe("Vocês lavam motor?");
+  expect((await K.buscarConhecimento("tem lugar pra esperar?"))[0].pergunta).toBe("Posso esperar na loja?");
+  expect((await K.buscarConhecimento("choveu, e agora?"))[0].pergunta).toContain("chover");
+  expect(await K.buscarConhecimento("aceitam cachorro?")).toEqual([]);
+  expect(await K.buscarConhecimento("oi, bom dia")).toEqual([]); // só cumprimento não busca nada
+
+  // pelo MCP, como o agente usa
+  const servidor = criarServidorMcp(TEL, { passou: false });
+  const mcp = new Client({ name: "teste", version: "1" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([servidor.connect(a), mcp.connect(b)]);
+  const usar = async (name: string, args: object) =>
+    ((await mcp.callTool({ name, arguments: args as Record<string, unknown> })).content as { text: string }[])[0].text;
+  try {
+    expect(await usar("perguntas_frequentes", { pergunta: "Tem sala de espera?" })).toContain("wi-fi");
+    expect(await usar("perguntas_frequentes", { pergunta: "Vocês aceitam cachorro?" })).toContain("Nada na base");
+    await usar("perguntas_frequentes", { pergunta: "oi, voces aceitam cachorro" }); // mesma dúvida: soma, não duplica
+    await usar("chamar_equipe", { motivo: "dúvida sobre frota", duvida: "Tem desconto pra frota?" }); // achou algo, mas não servia
+  } finally {
+    await mcp.close();
+    await servidor.close();
+  }
+  const { pendentes, respostas } = await K.listarConhecimento();
+  expect(pendentes.map((p) => [p.pergunta, p.vezes])).toEqual([["Vocês aceitam cachorro?", 2], ["Tem desconto pra frota?", 1]]);
+  expect(respostas).toHaveLength(3);
+  expect(await K.buscarConhecimento("cachorro")).toEqual([]); // sem resposta não entra na busca
+
+  await K.salvarConhecimento({ id: pendentes[0].id, pergunta: pendentes[0].pergunta, resposta: "Pode trazer, o pet espera com você na sala." });
+  expect((await K.buscarConhecimento("posso levar meu cachorro?"))[0].resposta).toContain("pet"); // respondida, o agente já usa
+  await expect(K.salvarConhecimento({ pergunta: "Algo?", resposta: " " })).rejects.toThrow("resposta");
 });
 
 test("pagamentos simultâneos não passam do total", async () => {

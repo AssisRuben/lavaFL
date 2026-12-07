@@ -50,6 +50,13 @@
       "when": 1796647642261,
       "tag": "0006_nome_minos",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796680276043,
+      "tag": "0007_conhecimento",
+      "breakpoints": true
     }
   ]
 }

@@ -510,8 +510,22 @@ test("remarcar, cancelar pelo link e financeiro do dono", async ({ page, request
   await page.goto("/painel/config?aba=registro");
   await expect(page.getByText("Cliente (site)").first()).toBeVisible();
 
+  // base de conhecimento: a loja escreve uma vez e o agente passa a achar, mesmo com outras palavras
+  await page.goto("/painel/whatsapp");
+  await page.getByRole("link", { name: /Base de conhecimento/ }).click();
+  const nova = page.getByRole("region", { name: "Nova resposta" });
+  await nova.getByLabel("Pergunta").fill("Vocês lavam motor?");
+  await nova.getByLabel("Resposta").fill("Lavamos sim, com cuidado nas partes elétricas.");
+  await nova.getByRole("button", { name: "Adicionar" }).click();
+  await expect(page.getByText("Resposta salva", { exact: false })).toBeVisible();
+  await expect(page.getByRole("region", { name: /Respostas cadastradas/ }).getByText("Vocês lavam motor?")).toBeVisible();
+  await page.getByLabel("Pergunta de teste").fill("da pra lavar o motor?");
+  await page.getByRole("button", { name: /Ver o que/ }).click();
+  await expect(page.getByRole("region", { name: "Testar uma pergunta" }).getByText("Vocês lavam motor?")).toBeVisible();
+  await captura(page, "conhecimento");
+
   // sem login, nada interno responde
-  for (const u of ["/api/placa/ABC1D23", "/api/fotos/1", "/api/midia/1", "/api/exportar?mes=2026-12", "/api/horarios?data=2026-12-10&ordem=1"]) expect((await request.get(u)).status(), u).toBe(401);
+  for (const u of ["/api/busca?q=maria", "/api/placa/ABC1D23","/api/fotos/1", "/api/midia/1", "/api/exportar?mes=2026-12", "/api/horarios?data=2026-12-10&ordem=1"]) expect((await request.get(u)).status(), u).toBe(401);
   expect((await request.get("/o/nao-existe")).status()).toBe(404);
   expect((await request.get("/api/fotos/1?o=" + linkCliente.split("/o/")[1])).status()).toBe(404); // token de outro atendimento não abre a foto
 });

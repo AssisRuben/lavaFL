@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { encerrarConversa, reenviarMensagem, responderConversa } from "@/app/acoes";
 import { AcaoForm } from "@/componentes/AcaoForm";
 import { Atualizador } from "@/componentes/Atualizador";
 import { AtivarAlertas } from "@/componentes/Chamados";
 import { Vazio } from "@/componentes/basicos";
 import { Conversa } from "@/componentes/Conversa";
-import { clientes, conversas, db, mensagens } from "@/db";
+import { clientes, conhecimento, conversas, db, mensagens } from "@/db";
 import { iaConfigurada } from "@/lib/agente";
 import { exigir } from "@/lib/auth";
 import { nomeDoContato } from "@/lib/contatos";
@@ -20,12 +20,13 @@ export default async function WhatsApp({ searchParams }: PageProps<"/painel/what
   const u = await exigir("dono", "caixa");
   const q = (await searchParams).c;
   const contato = typeof q === "string" && q.length <= 120 ? q : null;
-  const [lista, msgs, erros] = await Promise.all([
+  const [lista, msgs, erros, [{ duvidas }]] = await Promise.all([
     db.select({ c: conversas, cliente: clientes.nome, clienteId: clientes.id }).from(conversas)
       .leftJoin(clientes, sql`${clientes.telefone} = ${conversas.contato} or ${clientes.id} = ${conversas.clienteId}`)
       .orderBy(desc(conversas.aguardandoHumano), desc(conversas.ultimaEm)).limit(60),
     contato ? db.select().from(mensagens).where(eq(mensagens.contato, contato)).orderBy(desc(mensagens.id)).limit(80) : [],
     db.select().from(mensagens).where(and(eq(mensagens.direcao, "saida"), inArray(mensagens.status, ["erro"]))).orderBy(desc(mensagens.id)).limit(5),
+    db.select({ duvidas: count() }).from(conhecimento).where(eq(conhecimento.resposta, "")),
   ]);
   const atual = lista.find((l) => l.c.contato === contato);
   const pausado = atual?.c.botPausadoAte && atual.c.botPausadoAte > new Date();
@@ -36,6 +37,9 @@ export default async function WhatsApp({ searchParams }: PageProps<"/painel/what
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto">WhatsApp</h1>
         <AtivarAlertas />
+        <Link href="/painel/conhecimento" className="btn btn-leve btn-p">
+          Base de conhecimento{duvidas > 0 && <span className="etiqueta ml-2 bg-brasa text-tinta">{duvidas} sem resposta</span>}
+        </Link>
         {simulado && u.papel === "dono" && <Link href="/painel/simulador" className="btn btn-destaque btn-p">Abrir simulador</Link>}
       </div>
       {simulado && <p className="rounded-lg bg-alerta-clara px-3 py-2">Modo simulado: as mensagens ficam registradas aqui, mas nada é enviado ao cliente.</p>}

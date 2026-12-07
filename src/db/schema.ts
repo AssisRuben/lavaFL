@@ -276,6 +276,20 @@ export const cobrancas = pgTable("cobrancas", {
   uniqueIndex("uma_cobranca_ativa").on(t.ordemId).where(sql`${t.status} in ('ativa', 'criando')`),
 ]);
 
+/**
+ * Base de conhecimento do agente: perguntas e respostas escritas pela loja.
+ * Resposta vazia = dúvida de cliente que o agente não achou aqui, esperando a loja responder.
+ */
+export const conhecimento = pgTable("conhecimento", {
+  id: serial().primaryKey(),
+  pergunta: text().notNull(),
+  resposta: text().notNull().default(""),
+  /** Quantas vezes clientes perguntaram isso sem achar resposta. */
+  vezes: integer().notNull().default(0),
+  criadoEm: ts().notNull().defaultNow(),
+  atualizadoEm: ts().notNull().defaultNow(),
+});
+
 export const auditoria = pgTable("auditoria", {
   id: serial().primaryKey(),
   usuarioId: integer().references(() => usuarios.id),

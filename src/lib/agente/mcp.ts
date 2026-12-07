@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db, fotos, mensagens, ordens, porteEnum, type Porte } from "@/db";
 import { adicionarVeiculo, atendimentosDo, ordemDoCliente, veiculosDo } from "../atendimentos";
 import { gerarCobranca, verificarPagamento } from "../cobrancas";
+import { anotarDuvida, buscarConhecimento } from "../conhecimento";
 import { clienteDoContato, criarAcesso, LINK_MIN } from "../contatos";
 import { permitido } from "../limite";
 import * as R from "../ordens";
@@ -173,9 +174,20 @@ export function criarServidorMcp(contato: string, sinais: { passou: boolean }) {
     return { ok: true };
   });
 
-  ferramenta("chamar_equipe", "Passa a conversa para uma pessoa da equipe: reclamação, dano, negociação de preço, pedido fora do comum, pagamento que a pessoa diz ter feito, ou quando ela pedir um humano.", {
-    motivo: z.string().max(200).describe("Resumo curto para a equipe"),
+  ferramenta("perguntas_frequentes", "Base de conhecimento escrita pela loja: o que a loja faz ou não faz, comodidades, regras e políticas (chuva, atraso, cancelamento, garantia), cuidados com o veículo e outras dúvidas que as demais ferramentas não cobrem. Traz as respostas mais parecidas; use só a que de fato responder à pergunta.", {
+    pergunta: z.string().min(2).max(300).describe("A dúvida do cliente numa frase curta, do jeito que ele perguntou"),
   }, async (a) => {
+    const r = await buscarConhecimento(a.pergunta);
+    if (r.length) return r.map(({ pergunta, resposta }) => ({ pergunta, resposta }));
+    await anotarDuvida(a.pergunta);
+    return "Nada na base sobre isso. Não responda por conta própria: diga que vai confirmar com a equipe e use chamar_equipe. A dúvida ficou anotada para a loja responder.";
+  });
+
+  ferramenta("chamar_equipe", "Passa a conversa para uma pessoa da equipe: reclamação, dano, negociação de preço, pedido fora do comum, pagamento que a pessoa diz ter feito, dúvida que a base não respondeu, ou quando ela pedir um humano.", {
+    motivo: z.string().max(200).describe("Resumo curto para a equipe"),
+    duvida: z.string().max(300).optional().describe("Se é uma dúvida sobre a loja que perguntas_frequentes não respondeu: a pergunta do cliente numa frase, para a loja incluir na base"),
+  }, async (a) => {
+    if (a.duvida) await anotarDuvida(a.duvida);
     await passarParaEquipe(contato, a.motivo);
     sinais.passou = true;
     return { ok: true, aviso: "A equipe foi avisada e assume esta conversa. Diga isso à pessoa numa frase." };
