@@ -16,17 +16,20 @@ export function Etapas({ etapas, topo }: { etapas: Etapa[]; topo?: ReactNode }) 
   const [atual, setAtual] = useState(() => inicial(etapas));
   return (
     <>
-      <div role="group" aria-label="Etapas" className="sticky top-14 z-[5] -mx-4 -mt-6 mb-4 grid grid-cols-5 gap-1 border-b border-linha bg-nevoa px-2 py-2 md:hidden">
-        {etapas.map((e) => {
-          const on = e.chave === atual;
-          return (
-            <button key={e.chave} type="button" aria-pressed={on} aria-label={`${e.nome}: ${e.n}`} onClick={() => { setAtual(e.chave); window.scrollTo({ top: 0 }); }}
-              className={`flex min-h-14 flex-col items-center justify-center rounded-xl px-0.5 leading-tight ${on ? "bg-vermelho text-white shadow-sm" : e.n ? "bg-white text-tinta" : "text-suave"}`}>
-              <span className="text-lg font-bold tabular-nums">{e.n}</span>
-              <span className="text-[0.7rem] font-semibold">{e.curto}</span>
-            </button>
-          );
-        })}
+      <div className="sticky top-14 z-[5] -mx-4 -mt-6 mb-4 border-b border-linha bg-nevoa px-3 py-2 md:hidden">
+        {/* Trilho segmentado: a etapa aberta em carvão; as outras com carro mostram o número em vermelho, vazias ficam apagadas. */}
+        <div role="group" aria-label="Etapas" className="grid grid-cols-5 gap-1 rounded-2xl border border-linha bg-white p-1 shadow-sm">
+          {etapas.map((e) => {
+            const on = e.chave === atual;
+            return (
+              <button key={e.chave} type="button" aria-pressed={on} aria-label={`${e.nome}: ${e.n}`} onClick={() => { setAtual(e.chave); window.scrollTo({ top: 0 }); }}
+                className={`flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 leading-none ${on ? "bg-carvao text-white" : ""}`}>
+                <span className={`text-lg font-bold tabular-nums ${on ? "" : e.n ? "text-vermelho" : "text-suave/60"}`}>{e.n}</span>
+                <span className={`text-[0.6875rem] font-semibold ${on ? "" : e.n ? "text-tinta" : "text-suave"}`}>{e.curto}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
       {topo}
       <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-5">

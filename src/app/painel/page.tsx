@@ -16,7 +16,14 @@ import { Etapas } from "./Etapas";
 export const metadata: Metadata = { title: "Pátio" };
 
 const COLUNAS: Status[] = ["agendado", "aguardando", "lavando", "acabamento", "pronto"];
-const CURTO: Partial<Record<Status, string>> = { agendado: "Agenda", aguardando: "Fila", lavando: "Lavando", acabamento: "Acabam.", pronto: "Pronto" };
+const CURTO: Partial<Record<Status, string>> = { agendado: "Agenda", aguardando: "Fila", lavando: "Lavando", acabamento: "Acabando", pronto: "Pronto" };
+const VAZIO: Partial<Record<Status, string>> = {
+  agendado: "Nenhum horário marcado para hoje.",
+  aguardando: "Ninguém na fila.",
+  lavando: "Nenhum carro sendo lavado.",
+  acabamento: "Nenhum carro no acabamento.",
+  pronto: "Nenhum carro esperando o dono.",
+};
 const PROXIMO: Partial<Record<Status, [Status, string][]>> = {
   agendado: [["aguardando", "Chegou"]],
   aguardando: [["lavando", "Iniciar lavagem"]],
@@ -53,7 +60,12 @@ export default async function Patio() {
           return {
             chave: s, nome: s === "agendado" ? "Agendados hoje" : STATUS[s], curto: CURTO[s] ?? STATUS[s], n: daColuna.length, conteudo: (
               <div className="space-y-3">
-                {!daColuna.length && <p className="rounded-xl border border-dashed border-linha px-4 py-3 text-sm text-suave">Nenhum carro</p>}
+                {!daColuna.length && (
+                  <div className="rounded-xl border border-dashed border-linha px-4 py-6 text-center">
+                    <p className="text-sm text-suave">{VAZIO[s]}</p>
+                    {recepcao && s === "agendado" && <Link href="/painel/agenda" className="mt-2 inline-block text-sm font-semibold text-vermelho underline underline-offset-2">Ver a agenda</Link>}
+                  </div>
+                )}
                 {daColuna.map(({ o, ...l }) => {
                   const atraso = (s === "agendado" || s === "aguardando") && o.inicioPrevisto.getTime() < agora - 10 * 60_000;
                   const fimPrev = new Date((o.inicioEm ?? o.inicioPrevisto).getTime() + o.duracaoMin * 60_000);
