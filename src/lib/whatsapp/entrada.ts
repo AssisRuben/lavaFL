@@ -108,6 +108,14 @@ export async function receber(r: Recebida) {
   }).where(eq(conversas.contato, contato));
 }
 
+/**
+ * Pede uma resposta da equipe sem tirar o agente da conversa: ele segue atendendo o resto
+ * (agendar, preços) enquanto alguém confirma a dúvida. Quando a pessoa da equipe responde, o agente se cala.
+ */
+export async function pedirAjudaDaEquipe(contato: string, motivo: string) {
+  await db.update(conversas).set({ aguardandoHumano: true, motivoHumano: motivo.slice(0, 200) }).where(eq(conversas.contato, contato));
+}
+
 /** Passa a conversa para a equipe e silencia o agente. */
 export async function passarParaEquipe(contato: string, motivo: string, tx: Tx = db) {
   await tx.update(conversas).set({ aguardandoHumano: true, motivoHumano: motivo.slice(0, 200), botPausadoAte: new Date(Date.now() + PAUSA_MS) })

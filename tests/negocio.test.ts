@@ -226,22 +226,33 @@ test("base de conhecimento: busca sem acento e dúvida sem resposta vai para a l
   expect(await K.buscarConhecimento("aceitam cachorro?")).toEqual([]);
   expect(await K.buscarConhecimento("oi, bom dia")).toEqual([]); // só cumprimento não busca nada
 
-  // pelo MCP, como o agente usa
-  const servidor = criarServidorMcp(TEL, { passou: false });
-  const mcp = new Client({ name: "teste", version: "1" });
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  await Promise.all([servidor.connect(a), mcp.connect(b)]);
-  const usar = async (name: string, args: object) =>
-    ((await mcp.callTool({ name, arguments: args as Record<string, unknown> })).content as { text: string }[])[0].text;
-  try {
+  // pelo MCP, como o agente usa; cada resposta do agente abre um servidor novo
+  await db.insert(conversas).values({ contato: TEL });
+  const resposta = async (fn: (usar: (name: string, args: object) => Promise<string>) => Promise<void>) => {
+    const sinais = { passou: false };
+    const servidor = criarServidorMcp(TEL, sinais);
+    const mcp = new Client({ name: "teste", version: "1" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([servidor.connect(a), mcp.connect(b)]);
+    try {
+      await fn(async (name, args) => ((await mcp.callTool({ name, arguments: args as Record<string, unknown> })).content as { text: string }[])[0].text);
+    } finally {
+      await mcp.close();
+      await servidor.close();
+    }
+    return sinais;
+  };
+  const conversa = async () => (await db.select().from(conversas).where(eq(conversas.contato, TEL)))[0];
+  const s1 = await resposta(async (usar) => {
     expect(await usar("perguntas_frequentes", { pergunta: "Tem sala de espera?" })).toContain("wi-fi");
     expect(await usar("perguntas_frequentes", { pergunta: "Vocês aceitam cachorro?" })).toContain("Nada na base");
-    await usar("perguntas_frequentes", { pergunta: "oi, voces aceitam cachorro" }); // mesma dúvida: soma, não duplica
-    await usar("chamar_equipe", { motivo: "dúvida sobre frota", duvida: "Tem desconto pra frota?" }); // achou algo, mas não servia
-  } finally {
-    await mcp.close();
-    await servidor.close();
-  }
+    await usar("perguntas_frequentes", { pergunta: "pode levar pet?" }); // buscou de novo com outras palavras: não vira outra dúvida
+  });
+  // a equipe é chamada para responder, mas o agente segue na conversa (agendar, preços)
+  expect(s1.passou).toBe(false);
+  expect(await conversa()).toMatchObject({ aguardandoHumano: true, motivoHumano: "Dúvida: Vocês aceitam cachorro?", botPausadoAte: null });
+  await resposta(async (usar) => { await usar("perguntas_frequentes", { pergunta: "oi, voces aceitam cachorro" }); }); // outro dia, mesma dúvida: soma
+  await resposta(async (usar) => { await usar("duvida_sem_resposta", { pergunta: "Tem desconto pra frota?" }); }); // achou algo, mas não servia
   const { pendentes, respostas } = await K.listarConhecimento();
   expect(pendentes.map((p) => [p.pergunta, p.vezes])).toEqual([["Vocês aceitam cachorro?", 2], ["Tem desconto pra frota?", 1]]);
   expect(respostas).toHaveLength(3);

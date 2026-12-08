@@ -11,7 +11,7 @@ import * as R from "../ordens";
 import { servicosOpcoes } from "../servicos";
 import { dataCurta, dataHora, dataLocal, ehData, somaDias } from "../tempo";
 import { DIAS, duracao, ErroNegocio, placaBR, PORTES, reais, STATUS } from "../util";
-import { passarParaEquipe } from "../whatsapp/entrada";
+import { passarParaEquipe, pedirAjudaDaEquipe } from "../whatsapp/entrada";
 import { enfileirar } from "../whatsapp/fila";
 
 /**
@@ -174,20 +174,32 @@ export function criarServidorMcp(contato: string, sinais: { passou: boolean }) {
     return { ok: true };
   });
 
-  ferramenta("perguntas_frequentes", "Base de conhecimento escrita pela loja: o que a loja faz ou não faz, comodidades, regras e políticas (chuva, atraso, cancelamento, garantia), cuidados com o veículo e outras dúvidas que as demais ferramentas não cobrem. Traz as respostas mais parecidas; use só a que de fato responder à pergunta.", {
+  // Uma dúvida por resposta: buscar de novo com outras palavras não vira outra pendência na base.
+  let duvidaAnotada = false;
+  const semResposta = async (pergunta: string) => {
+    if (!duvidaAnotada) {
+      duvidaAnotada = true;
+      await anotarDuvida(pergunta);
+      await pedirAjudaDaEquipe(contato, `Dúvida: ${pergunta}`);
+    }
+    return "A equipe foi avisada e vai responder a dúvida por aqui; ela também ficou anotada para a loja incluir na base. Não responda por conta própria: diga numa frase que vai confirmar com a equipe e siga ajudando no resto (agendar, preços). Não use chamar_equipe por isso.";
+  };
+
+  ferramenta("perguntas_frequentes", "Base de conhecimento escrita pela loja: o que a loja faz ou não faz, comodidades, regras e políticas (chuva, atraso, cancelamento, garantia), cuidados com o veículo e outras dúvidas que as demais ferramentas não cobrem. Traz as respostas mais parecidas; use só a que de fato responder à pergunta. Se nada vier, a equipe é avisada sozinha.", {
     pergunta: z.string().min(2).max(300).describe("A dúvida do cliente numa frase curta, do jeito que ele perguntou"),
   }, async (a) => {
     const r = await buscarConhecimento(a.pergunta);
-    if (r.length) return r.map(({ pergunta, resposta }) => ({ pergunta, resposta }));
-    await anotarDuvida(a.pergunta);
-    return "Nada na base sobre isso. Não responda por conta própria: diga que vai confirmar com a equipe e use chamar_equipe. A dúvida ficou anotada para a loja responder.";
+    if (r.length) return { respostas: r.map(({ pergunta, resposta }) => ({ pergunta, resposta })), seNenhumaServir: "use duvida_sem_resposta" };
+    return `Nada na base sobre isso. ${await semResposta(a.pergunta)}`;
   });
 
-  ferramenta("chamar_equipe", "Passa a conversa para uma pessoa da equipe: reclamação, dano, negociação de preço, pedido fora do comum, pagamento que a pessoa diz ter feito, dúvida que a base não respondeu, ou quando ela pedir um humano.", {
+  ferramenta("duvida_sem_resposta", "Quando perguntas_frequentes trouxe respostas mas nenhuma responde de fato à dúvida: avisa a equipe e anota a dúvida para a loja, sem tirar você da conversa.", {
+    pergunta: z.string().min(2).max(300).describe("A dúvida do cliente numa frase curta, do jeito que ele perguntou"),
+  }, async (a) => semResposta(a.pergunta));
+
+  ferramenta("chamar_equipe", "Passa a conversa para uma pessoa da equipe e você para de responder: reclamação, dano, negociação de preço, pedido fora do comum, pagamento que a pessoa diz ter feito, ou quando ela pedir um humano. Dúvida sobre a loja não é motivo: para isso há perguntas_frequentes e duvida_sem_resposta.", {
     motivo: z.string().max(200).describe("Resumo curto para a equipe"),
-    duvida: z.string().max(300).optional().describe("Se é uma dúvida sobre a loja que perguntas_frequentes não respondeu: a pergunta do cliente numa frase, para a loja incluir na base"),
   }, async (a) => {
-    if (a.duvida) await anotarDuvida(a.duvida);
     await passarParaEquipe(contato, a.motivo);
     sinais.passou = true;
     return { ok: true, aviso: "A equipe foi avisada e assume esta conversa. Diga isso à pessoa numa frase." };
